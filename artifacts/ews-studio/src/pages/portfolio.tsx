@@ -61,11 +61,19 @@ export default function Portfolio() {
       </main>
 
       <footer className="fixed bottom-0 left-0 right-0 z-20 flex justify-center px-6 py-6 md:px-12 md:py-8">
-        <Link href="/work" data-testid="link-studio"
-          className="group flex items-center gap-3 text-micro text-muted-foreground hover:text-foreground transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground">
-          Looking for the web studio? Extapano Web Studio
-          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-        </Link>
+        {import.meta.env.VITE_GITHUB_PAGES === 'true' ? (
+          <a href="https://extapano.tech/work" data-testid="link-studio"
+            className="group flex items-center gap-3 text-micro text-muted-foreground hover:text-foreground transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground">
+            Looking for the web studio? Extapano Web Studio
+            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+          </a>
+        ) : (
+          <Link href="/work" data-testid="link-studio"
+            className="group flex items-center gap-3 text-micro text-muted-foreground hover:text-foreground transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground">
+            Looking for the web studio? Extapano Web Studio
+            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+          </Link>
+        )}
       </footer>
 
       <AnimatePresence>

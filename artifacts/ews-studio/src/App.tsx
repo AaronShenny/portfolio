@@ -23,10 +23,13 @@ import { shadcn } from '@clerk/themes';
 
 const queryClient = new QueryClient();
 
-const clerkPubKey = publishableKeyFromHost(
-  window.location.hostname,
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
-);
+const isGitHubPagesBuild = import.meta.env.VITE_GITHUB_PAGES === "true";
+const clerkPubKey = isGitHubPagesBuild
+  ? ""
+  : publishableKeyFromHost(
+      window.location.hostname,
+      import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+    );
 
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -37,7 +40,7 @@ function stripBase(path: string): string {
     : path;
 }
 
-if (!clerkPubKey) {
+if (!clerkPubKey && !isGitHubPagesBuild) {
   throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file');
 }
 
@@ -201,11 +204,41 @@ function ClerkProviderWithRoutes() {
   );
 }
 
+function StudioExternalRedirect() {
+  useEffect(() => {
+    window.location.replace("https://extapano.tech/work");
+  }, []);
+  return (
+    <main className="min-h-screen flex items-center justify-center p-6 text-center">
+      <p>
+        Opening Extapano Web Studio.{" "}
+        <a className="underline" href="https://extapano.tech/work">
+          Continue to the studio
+        </a>
+      </p>
+    </main>
+  );
+}
+
+function GitHubPagesRouter() {
+  return (
+    <RoutedErrorBoundary>
+      <PageMetadata />
+      <Switch>
+        <Route path="/" component={Portfolio} />
+        <Route path="/project/recordly" component={Recordly} />
+        <Route path="/work" component={StudioExternalRedirect} />
+        <Route component={NotFound} />
+      </Switch>
+    </RoutedErrorBoundary>
+  );
+}
+
 function App() {
   return (
     <WouterRouter base={basePath}>
       <MotionConfig reducedMotion="user">
-        <ClerkProviderWithRoutes />
+        {isGitHubPagesBuild ? <GitHubPagesRouter /> : <ClerkProviderWithRoutes />}
       </MotionConfig>
     </WouterRouter>
   );
