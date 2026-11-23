@@ -53,6 +53,7 @@ jobs:
           PORT: "5173"
           VITE_GITHUB_PAGES: "true"
         run: |
+          pnpm run typecheck:libs
           pnpm --filter @workspace/ews-studio run typecheck
           pnpm --filter @workspace/ews-studio run build
 
