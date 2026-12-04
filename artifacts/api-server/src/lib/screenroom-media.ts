@@ -1,5 +1,5 @@
-import { db, screeningEvents, screeningJobs, screeningUploads } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
+import { db, screeningEvents, screeningJobs, screeningUploads, screeningLeases } from "@workspace/db";
+import { and, eq, isNull } from "drizzle-orm";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +11,7 @@ import { probeVideo } from "./watermark";
 import { uploadVideo } from "./vdocipher";
 import { audit } from "./screenroom-store";
 import { logger } from "./logger";
+import { describeUploadFailure, type UploadStage } from "./screenroom-upload-errors";
 
 export const storage = new ObjectStorageService();
 export async function downloadPrivateUpload(id: string, ownerId: string, target: string, options: {
@@ -54,19 +55,27 @@ export async function removeUpload(id: string, ownerId: string) {
   await db.delete(screeningUploads).where(eq(screeningUploads.id, id));
 }
 export async function prepareSharedVideo(jobId: string, uploadId: string, ownerId: string) {
-  const directory = await mkdtemp(join(tmpdir(), "screenroom-"));
+  let stage: UploadStage = "private_source";
+  let reservedVideoId: string | undefined;
+  let directory: string | undefined;
   const heartbeat = setInterval(() => {
     void db.update(screeningJobs).set({ heartbeatAt: new Date() }).where(eq(screeningJobs.id, jobId))
       .catch(() => logger.warn("Preparation heartbeat could not be saved."));
   }, 15000);
   try {
+    directory = await mkdtemp(join(tmpdir(), "screenroom-"));
     const input = join(directory, "source");
     await db.update(screeningJobs).set({ status: "processing", message: "Validating the shared video." }).where(eq(screeningJobs.id, jobId));
     await downloadPrivateUpload(uploadId, ownerId, input);
+    stage = "video_validation";
     await probeVideo(input);
+    stage = "provider_reservation";
     await db.update(screeningJobs).set({ message: "Uploading one shared video to VdoCipher." }).where(eq(screeningJobs.id, jobId));
     await uploadVideo(input, "Screenroom private screening", async (videoId) => {
+      reservedVideoId = videoId;
+      stage = "provider_transfer";
       await db.update(screeningEvents).set({ videoId, videoStatus: "uploading", visibleWatermark: true }).where(eq(screeningEvents.id, "event"));
+      await db.delete(screeningLeases);
     });
     await db.update(screeningEvents).set({ videoStatus: "processing" }).where(eq(screeningEvents.id, "event"));
     await db.update(screeningJobs).set({
@@ -74,16 +83,23 @@ export async function prepareSharedVideo(jobId: string, uploadId: string, ownerI
     }).where(eq(screeningJobs.id, jobId));
     await audit("One shared video was uploaded for all authorized viewers. Visible viewer watermarks are applied at playback.");
   } catch (err) {
-    logger.warn({ errorType: err instanceof Error ? err.name : "Error" }, "Shared video upload failed");
+    const failure = describeUploadFailure(stage, err, !!reservedVideoId);
+    logger.warn({ jobId, stage: failure.stage, errorCode: failure.errorCode, reserved: failure.reserved }, "Shared video upload failed");
     // Never expose FFmpeg diagnostics: uploaded media can contain private metadata.
     await db.update(screeningJobs).set({
-      status: "failed", message: "Upload failed. Check file requirements and VdoCipher capacity before retrying. Reserved provider videos were retained.",
+      status: "failed", message: failure.message,
     }).where(eq(screeningJobs.id, jobId));
-    await db.update(screeningEvents).set({ videoStatus: "upload_failed", status: "draft" }).where(eq(screeningEvents.id, "event"));
-    await audit("The shared video upload failed. Playback is unavailable until a ready video is selected.");
+    // A validation/storage failure must not disable a previously selected video.
+    await db.update(screeningEvents).set({ videoStatus: "upload_failed", status: "draft" }).where(and(
+      eq(screeningEvents.id, "event"),
+      reservedVideoId ? eq(screeningEvents.videoId, reservedVideoId) : isNull(screeningEvents.videoId),
+    ));
+    await audit(`Shared video upload failed at ${failure.stage}. ${failure.reserved
+      ? "The reserved provider copy was retained; check status before retrying."
+      : "No replacement provider video was confirmed."}`);
   } finally {
     clearInterval(heartbeat);
-    await rm(directory, { recursive: true, force: true });
+    if (directory) await rm(directory, { recursive: true, force: true });
     await removeUpload(uploadId, ownerId).catch(() => logger.warn("Private source cleanup needs retry."));
   }
 }

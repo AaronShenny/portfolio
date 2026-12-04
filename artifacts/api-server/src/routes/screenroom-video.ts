@@ -75,8 +75,10 @@ router.post("/video", async (req, res): Promise<void> => {
     const result = await client.query(
       "INSERT INTO screening_jobs (id,status,completed,total,message,viewer_ids) VALUES ($1,'queued',0,1,'Uploading one shared video.','[]'::jsonb) RETURNING *", [jobId],
     );
-    await client.query("UPDATE screening_events SET status='draft',video_status='uploading',visible_watermark=true WHERE id='event'");
-    await client.query("DELETE FROM screening_leases");
+    await client.query(`UPDATE screening_events SET
+      status=CASE WHEN video_id IS NULL THEN 'draft' ELSE status END,
+      video_status=CASE WHEN video_id IS NULL THEN 'uploading' ELSE video_status END,
+      visible_watermark=true WHERE id='event'`);
     await client.query("COMMIT");
     const row = result.rows[0];
     job = { id: row.id, status: row.status, completed: row.completed, total: row.total, message: row.message, createdAt: row.created_at.toISOString() };

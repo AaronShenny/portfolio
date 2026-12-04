@@ -5,6 +5,7 @@
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { VideoValidationError } from "./screenroom-upload-errors";
 const exec = promisify(execFile);
 
 export async function probeVideo(path: string) {
@@ -13,8 +14,9 @@ export async function probeVideo(path: string) {
   const stream = data.streams?.find((s: { codec_type: string }) => s.codec_type === "video");
   const duration = Number(data.format?.duration);
   if (!stream || !Number.isFinite(duration) || duration <= 0 || duration > 300 ||
+    !Number.isFinite(stream.width) || !Number.isFinite(stream.height) ||
     stream.width > 1920 || stream.height > 1080 || stream.width < 160 || stream.height < 90) {
-    throw new Error("Use a valid sample up to five minutes, 1920×1080, with a minimum size of 160×90.");
+    throw new VideoValidationError("Use a valid sample up to five minutes, 1920×1080, with a minimum size of 160×90.");
   }
   return { duration, width: Number(stream.width), height: Number(stream.height) };
 }

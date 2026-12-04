@@ -5,6 +5,7 @@ import { openAsBlob } from "node:fs";
 
 const apiRoot = "https://dev.vdocipher.com/api";
 export class ProviderError extends Error {
+  override name = "ProviderError";
   constructor(public status: number, message: string) { super(message); }
 }
 export async function vdoRequest(path: string, method = "GET", body?: unknown) {
@@ -67,10 +68,13 @@ export async function findProviderVideo(videoId: string) {
   return video;
 }
 export async function uploadVideo(path: string, title: string, onReserved: (id: string) => Promise<void>) {
-  const policy = uploadPolicySchema.parse(await vdoRequest(`/videos?title=${encodeURIComponent(title)}`, "PUT"));
+  const reservationResponse = await vdoRequest(`/videos?title=${encodeURIComponent(title)}`, "PUT");
+  const reservation = z.object({ videoId: z.string().min(1) }).parse(reservationResponse);
   // Persist the reservation before transfer; failed transfers still consume provider capacity.
-  await onReserved(policy.videoId);
+  // Record the ID even when the remaining provider policy is malformed.
+  await onReserved(reservation.videoId);
   providerStatus = { ...providerStatus, videoCount: providerStatus.videoCount + 1 };
+  const policy = uploadPolicySchema.parse(reservationResponse);
   const url = new URL(policy.clientPayload.uploadLink);
   if (url.protocol !== "https:" || !url.hostname.endsWith(".amazonaws.com")) throw new Error("Unexpected provider upload destination");
   const form = new FormData();
