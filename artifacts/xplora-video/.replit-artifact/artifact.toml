@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/xplora/video/"
+title = "Xplora Video"
+description = "Private invited-viewer screenings with VdoCipher DRM, per-viewer visible watermarks and organizer controls, imported from AaronShenny/xplora-drm."
+version = "1.0.0"
+id = "artifacts/xplora-video"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/xplora/video" ]
+localPort = 19725
+
+[services.development]
+run = "pnpm --filter @workspace/xplora-video run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/xplora-video", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/xplora-video/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19725"
+BASE_PATH = "/xplora/video/"

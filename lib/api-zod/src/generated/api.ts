@@ -92,3 +92,307 @@ export const ListInquiriesResponseItem = zod.object({
 export const ListInquiriesResponse = zod.array(ListInquiriesResponseItem)
 
 
+export const GetScreenroomIdentityResponse = zod.object({
+  "signedIn": zod.boolean(),
+  "role": zod.enum(['guest', 'admin', 'viewer']),
+  "name": zod.string(),
+  "adminConfigured": zod.boolean()
+})
+
+
+export const getScreenroomAdminResponseEventOneTitleMax = 100;
+
+export const getScreenroomAdminResponseEventOneDescriptionMax = 1000;
+
+export const getScreenroomAdminResponseEventOneRulebookUrlMax = 2048;
+
+
+
+export const GetScreenroomAdminResponse = zod.object({
+  "event": zod.object({
+  "title": zod.string().min(1).max(getScreenroomAdminResponseEventOneTitleMax),
+  "description": zod.string().max(getScreenroomAdminResponseEventOneDescriptionMax),
+  "rulebookUrl": zod.string().max(getScreenroomAdminResponseEventOneRulebookUrlMax),
+  "startsAt": zod.coerce.date().nullable(),
+  "endsAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'open', 'closed']),
+  "visibleWatermark": zod.boolean()
+}).and(zod.object({
+  "id": zod.string(),
+  "rulebookUrl": zod.string(),
+  "videoId": zod.string().nullable(),
+  "videoStatus": zod.string()
+})),
+  "viewers": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "watermarkId": zod.string(),
+  "active": zod.boolean(),
+  "videoId": zod.string().nullable(),
+  "videoStatus": zod.string(),
+  "views": zod.number().int(),
+  "lastViewedAt": zod.string().nullable(),
+  "createdAt": zod.string()
+})),
+  "activity": zod.array(zod.object({
+  "id": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.string()
+})),
+  "jobs": zod.array(zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['queued', 'processing', 'completed', 'failed']),
+  "completed": zod.number().int(),
+  "total": zod.number().int(),
+  "message": zod.string(),
+  "createdAt": zod.string()
+})),
+  "provider": zod.object({
+  "configured": zod.boolean(),
+  "connected": zod.boolean(),
+  "videoCount": zod.number().int(),
+  "message": zod.string()
+}),
+  "watermarkStatus": zod.string(),
+  "trialCopyLimit": zod.number().int()
+})
+
+
+export const updateScreenroomEventBodyTitleMax = 100;
+
+export const updateScreenroomEventBodyDescriptionMax = 1000;
+
+export const updateScreenroomEventBodyRulebookUrlMax = 2048;
+
+
+
+export const UpdateScreenroomEventBody = zod.object({
+  "title": zod.string().min(1).max(updateScreenroomEventBodyTitleMax),
+  "description": zod.string().max(updateScreenroomEventBodyDescriptionMax),
+  "rulebookUrl": zod.string().max(updateScreenroomEventBodyRulebookUrlMax).optional(),
+  "startsAt": zod.coerce.date().nullable(),
+  "endsAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'open', 'closed']),
+  "visibleWatermark": zod.boolean()
+})
+
+export const updateScreenroomEventResponseOneTitleMax = 100;
+
+export const updateScreenroomEventResponseOneDescriptionMax = 1000;
+
+export const updateScreenroomEventResponseOneRulebookUrlMax = 2048;
+
+
+
+export const UpdateScreenroomEventResponse = zod.object({
+  "title": zod.string().min(1).max(updateScreenroomEventResponseOneTitleMax),
+  "description": zod.string().max(updateScreenroomEventResponseOneDescriptionMax),
+  "rulebookUrl": zod.string().max(updateScreenroomEventResponseOneRulebookUrlMax),
+  "startsAt": zod.coerce.date().nullable(),
+  "endsAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'open', 'closed']),
+  "visibleWatermark": zod.boolean()
+}).and(zod.object({
+  "id": zod.string(),
+  "rulebookUrl": zod.string(),
+  "videoId": zod.string().nullable(),
+  "videoStatus": zod.string()
+}))
+
+
+export const createScreenroomViewerBodyNameMax = 80;
+
+
+
+export const CreateScreenroomViewerBody = zod.object({
+  "name": zod.string().min(1).max(createScreenroomViewerBodyNameMax),
+  "email": zod.string().email()
+})
+
+export const CreateScreenroomViewerResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "watermarkId": zod.string(),
+  "active": zod.boolean(),
+  "videoId": zod.string().nullable(),
+  "videoStatus": zod.string(),
+  "views": zod.number().int(),
+  "lastViewedAt": zod.string().nullable(),
+  "createdAt": zod.string()
+})
+
+
+export const UpdateScreenroomViewerParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateScreenroomViewerBody = zod.object({
+  "active": zod.boolean()
+})
+
+export const UpdateScreenroomViewerResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "watermarkId": zod.string(),
+  "active": zod.boolean(),
+  "videoId": zod.string().nullable(),
+  "videoStatus": zod.string(),
+  "views": zod.number().int(),
+  "lastViewedAt": zod.string().nullable(),
+  "createdAt": zod.string()
+})
+
+
+export const DeleteScreenroomViewerParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteScreenroomViewerResponse = zod.void()
+
+
+export const CheckScreenroomProviderResponse = zod.object({
+  "configured": zod.boolean(),
+  "connected": zod.boolean(),
+  "videoCount": zod.number().int(),
+  "message": zod.string()
+})
+
+
+export const requestScreenroomUploadBodyNameMax = 200;
+
+export const requestScreenroomUploadBodySizeMax = 104857600;
+
+
+
+export const RequestScreenroomUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestScreenroomUploadBodyNameMax),
+  "size": zod.number().int().min(1).max(requestScreenroomUploadBodySizeMax),
+  "contentType": zod.enum(['video/mp4', 'video/quicktime', 'video/webm', 'image/png', 'image/jpeg', 'image/webp'])
+})
+
+export const RequestScreenroomUploadResponse = zod.object({
+  "id": zod.string(),
+  "uploadURL": zod.string()
+})
+
+
+export const selectScreenroomVideoBodyVideoIdMax = 200;
+
+
+export const selectScreenroomVideoBodyVideoIdRegExp = new RegExp('^[a-zA-Z0-9_-]+$');
+
+
+export const SelectScreenroomVideoBody = zod.object({
+  "videoId": zod.string().min(1).max(selectScreenroomVideoBodyVideoIdMax).regex(selectScreenroomVideoBodyVideoIdRegExp)
+})
+
+export const selectScreenroomVideoResponseOneTitleMax = 100;
+
+export const selectScreenroomVideoResponseOneDescriptionMax = 1000;
+
+export const selectScreenroomVideoResponseOneRulebookUrlMax = 2048;
+
+
+
+export const SelectScreenroomVideoResponse = zod.object({
+  "title": zod.string().min(1).max(selectScreenroomVideoResponseOneTitleMax),
+  "description": zod.string().max(selectScreenroomVideoResponseOneDescriptionMax),
+  "rulebookUrl": zod.string().max(selectScreenroomVideoResponseOneRulebookUrlMax),
+  "startsAt": zod.coerce.date().nullable(),
+  "endsAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'open', 'closed']),
+  "visibleWatermark": zod.boolean()
+}).and(zod.object({
+  "id": zod.string(),
+  "rulebookUrl": zod.string(),
+  "videoId": zod.string().nullable(),
+  "videoStatus": zod.string()
+}))
+
+
+
+
+
+export const UploadScreenroomVideoBody = zod.object({
+  "uploadId": zod.string().min(1)
+})
+
+export const UploadScreenroomVideoResponse = zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['queued', 'processing', 'completed', 'failed']),
+  "completed": zod.number().int(),
+  "total": zod.number().int(),
+  "message": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+export const GetScreenroomViewingResponse = zod.object({
+  "title": zod.string(),
+  "description": zod.string(),
+  "rulebookUrl": zod.string(),
+  "status": zod.string(),
+  "message": zod.string(),
+  "canWatch": zod.boolean(),
+  "viewerName": zod.string()
+})
+
+
+export const StartScreenroomPlaybackBody = zod.object({
+  "consent": zod.literal(true)
+})
+
+export const StartScreenroomPlaybackResponse = zod.object({
+  "otp": zod.string(),
+  "playbackInfo": zod.string(),
+  "leaseId": zod.string()
+})
+
+
+export const HeartbeatScreenroomPlaybackBody = zod.object({
+  "leaseId": zod.string()
+})
+
+export const HeartbeatScreenroomPlaybackResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+export const ExtractScreenroomWatermarkBody = zod.object({
+  "referenceUploadId": zod.string(),
+  "candidateUploadId": zod.string()
+})
+
+export const ExtractScreenroomWatermarkResponse = zod.object({
+  "candidateId": zod.string(),
+  "matchedViewerName": zod.string().nullable(),
+  "confidence": zod.number(),
+  "warning": zod.string()
+})
+
+
+export const verifyScreenroomScreenshotBodyUploadIdMax = 200;
+
+export const verifyScreenroomScreenshotBodyWatermarkIdRegExp = new RegExp('^[a-fA-F0-9]{16}$');
+
+
+export const VerifyScreenroomScreenshotBody = zod.object({
+  "uploadId": zod.string().min(1).max(verifyScreenroomScreenshotBodyUploadIdMax).optional(),
+  "watermarkId": zod.string().regex(verifyScreenroomScreenshotBodyWatermarkIdRegExp).optional()
+})
+
+export const VerifyScreenroomScreenshotResponse = zod.object({
+  "status": zod.enum(['matched', 'multiple', 'no_match', 'no_id']),
+  "detectedIds": zod.array(zod.string()),
+  "matches": zod.array(zod.object({
+  "watermarkId": zod.string(),
+  "viewerName": zod.string(),
+  "active": zod.boolean()
+})),
+  "warning": zod.string()
+})
+
+

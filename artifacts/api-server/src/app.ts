@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
+import screenroom from "./routes/screenroom";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -45,6 +46,7 @@ app.use(
   })),
 );
 
+app.use("/xplora/video/api/screenroom", screenroom);
 app.use("/api", router);
 
 export default app;

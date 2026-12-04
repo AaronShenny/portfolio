@@ -6,8 +6,37 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './acknowledgement';
+export * from './activity';
+export * from './adminDashboard';
+export * from './event';
+export * from './eventInput';
+export * from './eventInputStatus';
+export * from './extractionInput';
+export * from './extractionResult';
 export * from './healthStatus';
+export * from './identity';
+export * from './identityRole';
 export * from './inquiry';
 export * from './inquiryInput';
 export * from './inquiryInputBudget';
 export * from './inquiryInputProjectType';
+export * from './job';
+export * from './jobStatus';
+export * from './leaseInput';
+export * from './playback';
+export * from './playbackInput';
+export * from './providerStatus';
+export * from './sharedVideoInput';
+export * from './sharedVideoSelection';
+export * from './uploadInput';
+export * from './uploadInputContentType';
+export * from './uploadTicket';
+export * from './verificationInput';
+export * from './verificationMatch';
+export * from './verificationResult';
+export * from './verificationResultStatus';
+export * from './viewer';
+export * from './viewerInput';
+export * from './viewerUpdate';
+export * from './viewing';

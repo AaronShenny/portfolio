@@ -1,0 +1,87 @@
+import { Router, type IRouter } from "express";
+import { and, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { db, pool, screeningLeases, screeningViewers } from "@workspace/db";
+import {
+  GetScreenroomViewingResponse, StartScreenroomPlaybackBody, StartScreenroomPlaybackResponse,
+  HeartbeatScreenroomPlaybackBody, HeartbeatScreenroomPlaybackResponse,
+} from "@workspace/api-zod";
+import { identityOf } from "../middlewares/screenroom-auth";
+import { audit, getEvent } from "../lib/screenroom-store";
+import { playbackCredentials, ProviderError } from "../lib/vdocipher";
+import { sharedVideoAccess, visibleViewerLabel } from "../lib/screenroom-access";
+
+const router: IRouter = Router();
+router.get("/viewing", async (req, res): Promise<void> => {
+  const identity = identityOf(req);
+  const [viewer] = await db.select().from(screeningViewers).where(eq(screeningViewers.email, identity.email));
+  if (!viewer || !viewer.active) {
+    res.json(GetScreenroomViewingResponse.parse({
+      title: "Private screening", description: "", rulebookUrl: "", viewerName: identity.name,
+      status: "no_access", canWatch: false, message: "This account has no active invitation. Contact the organizer.",
+    })); return;
+  }
+  const event = await getEvent();
+  const { canWatch, message } = sharedVideoAccess(event, viewer);
+  res.json(GetScreenroomViewingResponse.parse({
+    title: event.title, description: event.description, rulebookUrl: event.rulebookUrl, viewerName: viewer.name,
+    status: canWatch ? "ready" : event.status, canWatch, message,
+  }));
+});
+router.post("/playback", async (req, res): Promise<void> => {
+  StartScreenroomPlaybackBody.parse(req.body);
+  const identity = identityOf(req);
+  const event = await getEvent();
+  if (!event.videoId || event.videoStatus !== "ready") { res.status(403).json({ error: "The shared video is not ready." }); return; }
+  const client = await pool.connect();
+  let viewer: typeof screeningViewers.$inferSelect;
+  const leaseId = randomUUID();
+  try {
+    await client.query("BEGIN");
+    const row = await client.query("SELECT * FROM screening_viewers WHERE email=$1 FOR UPDATE", [identity.email]);
+    const grant = row.rows[0];
+    if (!grant || !grant.active) {
+      await client.query("ROLLBACK"); res.status(403).json({ error: "This account has no active invitation." }); return;
+    }
+    // Starting again replaces the prior app session immediately, without a cooldown.
+    // The heartbeat renews bookkeeping expiry; it is not a viewing time limit.
+    await client.query("INSERT INTO screening_leases (viewer_id,id,user_id,heartbeat_at,expires_at) VALUES ($1,$2,$3,now(),now()+interval '90 seconds') ON CONFLICT (viewer_id) DO UPDATE SET id=EXCLUDED.id,user_id=EXCLUDED.user_id,heartbeat_at=now(),expires_at=EXCLUDED.expires_at",
+      [grant.id, leaseId, identity.userId]);
+    await client.query("COMMIT");
+    // Use the Drizzle result only after locking has established ownership.
+    [viewer] = await db.select().from(screeningViewers).where(eq(screeningViewers.id, grant.id)) as [typeof screeningViewers.$inferSelect];
+  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  finally { client.release(); }
+  try {
+    const credentials = await playbackCredentials(event.videoId, visibleViewerLabel(viewer));
+    // Check revocation again after the external request, before exposing credentials.
+    const [stillActive] = await db.select().from(screeningViewers).where(and(eq(screeningViewers.id, viewer.id), eq(screeningViewers.active, true)));
+    const [lease] = await db.select().from(screeningLeases).where(eq(screeningLeases.id, leaseId));
+    const currentEvent = await getEvent();
+    if (!stillActive || !lease || !sharedVideoAccess(currentEvent, stillActive).canWatch || currentEvent.videoId !== event.videoId) {
+      await db.delete(screeningLeases).where(eq(screeningLeases.id, leaseId));
+      res.status(403).json({ error: "Access changed while playback was being authorized." }); return;
+    }
+    await pool.query("UPDATE screening_viewers SET views=views+1,last_viewed_at=now() WHERE id=$1", [viewer.id]);
+    await audit(`${viewer.name} received playback authorization. This does not confirm that the video was watched.`);
+    res.json(StartScreenroomPlaybackResponse.parse({ ...credentials, leaseId }));
+  } catch (err) {
+    await db.delete(screeningLeases).where(eq(screeningLeases.id, leaseId));
+    if (err instanceof ProviderError) { res.status(err.status).json({ error: err.message }); return; }
+    throw err;
+  }
+});
+router.post("/heartbeat", async (req, res): Promise<void> => {
+  const { leaseId } = HeartbeatScreenroomPlaybackBody.parse(req.body);
+  const identity = identityOf(req);
+  const event = await getEvent();
+  if (!event.videoId || event.videoStatus !== "ready") { res.status(403).json({ error: "The video is no longer available." }); return; }
+  const result = await pool.query(
+    `UPDATE screening_leases l SET heartbeat_at=now(),expires_at=now()+interval '90 seconds' FROM screening_viewers v
+     WHERE l.id=$1 AND l.user_id=$2 AND v.id=l.viewer_id AND v.email=$3 AND v.active=true
+     RETURNING l.id`,
+    [leaseId, identity.userId, identity.email]);
+  if (!result.rowCount) { res.status(403).json({ error: "Access was revoked or playback started elsewhere. You can play again while your access is active." }); return; }
+  res.json(HeartbeatScreenroomPlaybackResponse.parse({ ok: true }));
+});
+export default router;

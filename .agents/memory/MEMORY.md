@@ -1,1 +1,2 @@
 - [Portfolio content boundaries](portfolio-boundaries.md) — personal experiments and studio services must stay distinct; use verified public sources, not inferred resume claims.
+- [Xplora import boundaries](xplora-import.md) — keep screening isolated, reuse host auth, and preserve source trial and private-media limits.

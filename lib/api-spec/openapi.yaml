@@ -1,6 +1,5 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
   description: API specification
@@ -16,47 +15,260 @@ paths:
   /healthz:
     get:
       operationId: healthCheck
-      tags: [health]
+      tags:
+        - health
       summary: Health check
       description: Returns server health status
       responses:
-        "200":
+        '200':
           description: Healthy
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/HealthStatus"
+                $ref: '#/components/schemas/HealthStatus'
   /inquiries:
     post:
       operationId: createInquiry
-      tags: [inquiries]
+      tags:
+        - inquiries
       summary: Submit a project inquiry
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/InquiryInput"
+              $ref: '#/components/schemas/InquiryInput'
       responses:
-        "201":
+        '201':
           description: Inquiry submitted
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Inquiry"
+                $ref: '#/components/schemas/Inquiry'
     get:
       operationId: listInquiries
-      tags: [inquiries]
+      tags:
+        - inquiries
       summary: List project inquiries for an authenticated administrator
       responses:
-        "200":
+        '200':
           description: Project inquiries
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Inquiry"
+                  $ref: '#/components/schemas/Inquiry'
+  /screenroom/me:
+    get:
+      operationId: getScreenroomIdentity
+      responses:
+        '200':
+          description: Current identity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+  /screenroom/admin:
+    get:
+      operationId: getScreenroomAdmin
+      responses:
+        '200':
+          description: Private event dashboard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDashboard'
+  /screenroom/event:
+    patch:
+      operationId: updateScreenroomEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+  /screenroom/viewers:
+    post:
+      operationId: createScreenroomViewer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewerInput'
+      responses:
+        '201':
+          description: Viewer added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Viewer'
+  /screenroom/viewers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: updateScreenroomViewer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewerUpdate'
+      responses:
+        '200':
+          description: Viewer updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Viewer'
+    delete:
+      operationId: deleteScreenroomViewer
+      responses:
+        '204':
+          description: Viewer access removed; provider copy retained
+  /screenroom/provider:
+    post:
+      operationId: checkScreenroomProvider
+      responses:
+        '200':
+          description: Live connection check
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderStatus'
+  /screenroom/uploads:
+    post:
+      operationId: requestScreenroomUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadInput'
+      responses:
+        '200':
+          description: Private source upload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadTicket'
+  /screenroom/video:
+    put:
+      operationId: selectScreenroomVideo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SharedVideoSelection'
+      responses:
+        '200':
+          description: Shared provider video selected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+    post:
+      operationId: uploadScreenroomVideo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SharedVideoInput'
+      responses:
+        '202':
+          description: Processing started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+  /screenroom/viewing:
+    get:
+      operationId: getScreenroomViewing
+      responses:
+        '200':
+          description: Only the signed-in viewer's access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Viewing'
+  /screenroom/playback:
+    post:
+      operationId: startScreenroomPlayback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaybackInput'
+      responses:
+        '200':
+          description: Short-lived provider playback credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playback'
+  /screenroom/heartbeat:
+    post:
+      operationId: heartbeatScreenroomPlayback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaseInput'
+      responses:
+        '200':
+          description: Access is still valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acknowledgement'
+  /screenroom/extract:
+    post:
+      operationId: extractScreenroomWatermark
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractionInput'
+      responses:
+        '200':
+          description: Experimental extraction, not forensic proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractionResult'
+  /screenroom/verification:
+    post:
+      operationId: verifyScreenroomScreenshot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationInput'
+      responses:
+        '200':
+          description: Visible watermark lookup, not proof of who captured an image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationResult'
 components:
   schemas:
     HealthStatus:
@@ -82,18 +294,31 @@ components:
           maxLength: 254
         projectType:
           type: string
-          enum: [website, web_application, maintenance, other]
+          enum:
+            - website
+            - web_application
+            - maintenance
+            - other
         budget:
           type: string
-          enum: [under_10k, 10k_25k, 25k_plus, not_sure]
+          enum:
+            - under_10k
+            - 10k_25k
+            - 25k_plus
+            - not_sure
         details:
           type: string
           minLength: 10
           maxLength: 5000
-      required: [name, email, projectType, budget, details]
+      required:
+        - name
+        - email
+        - projectType
+        - budget
+        - details
     Inquiry:
       allOf:
-        - $ref: "#/components/schemas/InquiryInput"
+        - $ref: '#/components/schemas/InquiryInput'
         - type: object
           properties:
             id:
@@ -101,5 +326,418 @@ components:
             createdAt:
               type: string
               format: date-time
-          required: [id, createdAt]
-
+          required:
+            - id
+            - createdAt
+    Identity:
+      type: object
+      required:
+        - signedIn
+        - role
+        - name
+        - adminConfigured
+      properties:
+        signedIn:
+          type: boolean
+        role:
+          type: string
+          enum:
+            - guest
+            - admin
+            - viewer
+        name:
+          type: string
+        adminConfigured:
+          type: boolean
+    EventInput:
+      type: object
+      required:
+        - title
+        - description
+        - startsAt
+        - endsAt
+        - status
+        - visibleWatermark
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        rulebookUrl:
+          type: string
+          maxLength: 2048
+        startsAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        endsAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        status:
+          type: string
+          enum:
+            - draft
+            - open
+            - closed
+        visibleWatermark:
+          type: boolean
+    Event:
+      allOf:
+        - $ref: '#/components/schemas/EventInput'
+        - type: object
+          required:
+            - id
+            - videoId
+            - videoStatus
+            - rulebookUrl
+          properties:
+            id:
+              type: string
+            rulebookUrl:
+              type: string
+            videoId:
+              type:
+                - string
+                - 'null'
+            videoStatus:
+              type: string
+    ViewerInput:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        email:
+          type: string
+          format: email
+    ViewerUpdate:
+      type: object
+      required:
+        - active
+      properties:
+        active:
+          type: boolean
+    Viewer:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - watermarkId
+        - active
+        - videoId
+        - videoStatus
+        - views
+        - lastViewedAt
+        - createdAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        watermarkId:
+          type: string
+        active:
+          type: boolean
+        videoId:
+          type:
+            - string
+            - 'null'
+        videoStatus:
+          type: string
+        views:
+          type: integer
+        lastViewedAt:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type: string
+    Activity:
+      type: object
+      required:
+        - id
+        - message
+        - createdAt
+      properties:
+        id:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+    ProviderStatus:
+      type: object
+      required:
+        - configured
+        - connected
+        - videoCount
+        - message
+      properties:
+        configured:
+          type: boolean
+        connected:
+          type: boolean
+        videoCount:
+          type: integer
+        message:
+          type: string
+    Job:
+      type: object
+      required:
+        - id
+        - status
+        - completed
+        - total
+        - message
+        - createdAt
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - processing
+            - completed
+            - failed
+        completed:
+          type: integer
+        total:
+          type: integer
+        message:
+          type: string
+        createdAt:
+          type: string
+    AdminDashboard:
+      type: object
+      required:
+        - event
+        - viewers
+        - activity
+        - jobs
+        - provider
+        - watermarkStatus
+        - trialCopyLimit
+      properties:
+        event:
+          $ref: '#/components/schemas/Event'
+        viewers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Viewer'
+        activity:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
+        provider:
+          $ref: '#/components/schemas/ProviderStatus'
+        watermarkStatus:
+          type: string
+        trialCopyLimit:
+          type: integer
+    UploadInput:
+      type: object
+      required:
+        - name
+        - size
+        - contentType
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        size:
+          type: integer
+          minimum: 1
+          maximum: 104857600
+        contentType:
+          type: string
+          enum:
+            - video/mp4
+            - video/quicktime
+            - video/webm
+            - image/png
+            - image/jpeg
+            - image/webp
+    UploadTicket:
+      type: object
+      required:
+        - id
+        - uploadURL
+      properties:
+        id:
+          type: string
+        uploadURL:
+          type: string
+    SharedVideoInput:
+      type: object
+      required:
+        - uploadId
+      properties:
+        uploadId:
+          type: string
+          minLength: 1
+    SharedVideoSelection:
+      type: object
+      required:
+        - videoId
+      properties:
+        videoId:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: ^[a-zA-Z0-9_-]+$
+    Viewing:
+      type: object
+      required:
+        - title
+        - description
+        - rulebookUrl
+        - status
+        - message
+        - canWatch
+        - viewerName
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        rulebookUrl:
+          type: string
+        status:
+          type: string
+        message:
+          type: string
+        canWatch:
+          type: boolean
+        viewerName:
+          type: string
+    VerificationInput:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        watermarkId:
+          type: string
+          pattern: ^[a-fA-F0-9]{16}$
+    VerificationMatch:
+      type: object
+      required:
+        - watermarkId
+        - viewerName
+        - active
+      properties:
+        watermarkId:
+          type: string
+        viewerName:
+          type: string
+        active:
+          type: boolean
+    VerificationResult:
+      type: object
+      required:
+        - status
+        - detectedIds
+        - matches
+        - warning
+      properties:
+        status:
+          type: string
+          enum:
+            - matched
+            - multiple
+            - no_match
+            - no_id
+        detectedIds:
+          type: array
+          items:
+            type: string
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerificationMatch'
+        warning:
+          type: string
+    PlaybackInput:
+      type: object
+      required:
+        - consent
+      properties:
+        consent:
+          type: boolean
+          enum:
+            - true
+    LeaseInput:
+      type: object
+      required:
+        - leaseId
+      properties:
+        leaseId:
+          type: string
+    Playback:
+      type: object
+      required:
+        - otp
+        - playbackInfo
+        - leaseId
+      properties:
+        otp:
+          type: string
+        playbackInfo:
+          type: string
+        leaseId:
+          type: string
+    Acknowledgement:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+    ExtractionInput:
+      type: object
+      required:
+        - referenceUploadId
+        - candidateUploadId
+      properties:
+        referenceUploadId:
+          type: string
+        candidateUploadId:
+          type: string
+    ExtractionResult:
+      type: object
+      required:
+        - candidateId
+        - matchedViewerName
+        - confidence
+        - warning
+      properties:
+        candidateId:
+          type: string
+        matchedViewerName:
+          type:
+            - string
+            - 'null'
+        confidence:
+          type: number
+        warning:
+          type: string

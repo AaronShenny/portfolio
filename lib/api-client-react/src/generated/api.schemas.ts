@@ -53,3 +53,243 @@ export type Inquiry = InquiryInput & {
   createdAt: string;
 };
 
+export type IdentityRole = typeof IdentityRole[keyof typeof IdentityRole];
+
+
+export const IdentityRole = {
+  guest: 'guest',
+  admin: 'admin',
+  viewer: 'viewer',
+} as const;
+
+export interface Identity {
+  signedIn: boolean;
+  role: IdentityRole;
+  name: string;
+  adminConfigured: boolean;
+}
+
+export type EventInputStatus = typeof EventInputStatus[keyof typeof EventInputStatus];
+
+
+export const EventInputStatus = {
+  draft: 'draft',
+  open: 'open',
+  closed: 'closed',
+} as const;
+
+export interface EventInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  title: string;
+  /** @maxLength 1000 */
+  description: string;
+  /** @maxLength 2048 */
+  rulebookUrl?: string;
+  /** @nullable */
+  startsAt: string | null;
+  /** @nullable */
+  endsAt: string | null;
+  status: EventInputStatus;
+  visibleWatermark: boolean;
+}
+
+export type Event = EventInput & ({
+  id: string;
+  rulebookUrl: string;
+  /** @nullable */
+  videoId: string | null;
+  videoStatus: string;
+});
+
+export interface ViewerInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  email: string;
+}
+
+export interface ViewerUpdate {
+  active: boolean;
+}
+
+export interface Viewer {
+  id: string;
+  name: string;
+  email: string;
+  watermarkId: string;
+  active: boolean;
+  /** @nullable */
+  videoId: string | null;
+  videoStatus: string;
+  views: number;
+  /** @nullable */
+  lastViewedAt: string | null;
+  createdAt: string;
+}
+
+export interface Activity {
+  id: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface ProviderStatus {
+  configured: boolean;
+  connected: boolean;
+  videoCount: number;
+  message: string;
+}
+
+export type JobStatus = typeof JobStatus[keyof typeof JobStatus];
+
+
+export const JobStatus = {
+  queued: 'queued',
+  processing: 'processing',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface Job {
+  id: string;
+  status: JobStatus;
+  completed: number;
+  total: number;
+  message: string;
+  createdAt: string;
+}
+
+export interface AdminDashboard {
+  event: Event;
+  viewers: Viewer[];
+  activity: Activity[];
+  jobs: Job[];
+  provider: ProviderStatus;
+  watermarkStatus: string;
+  trialCopyLimit: number;
+}
+
+export type UploadInputContentType = typeof UploadInputContentType[keyof typeof UploadInputContentType];
+
+
+export const UploadInputContentType = {
+  'video/mp4': 'video/mp4',
+  'video/quicktime': 'video/quicktime',
+  'video/webm': 'video/webm',
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface UploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 104857600
+     */
+  size: number;
+  contentType: UploadInputContentType;
+}
+
+export interface UploadTicket {
+  id: string;
+  uploadURL: string;
+}
+
+export interface SharedVideoInput {
+  /** @minLength 1 */
+  uploadId: string;
+}
+
+export interface SharedVideoSelection {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     * @pattern ^[a-zA-Z0-9_-]+$
+     */
+  videoId: string;
+}
+
+export interface Viewing {
+  title: string;
+  description: string;
+  rulebookUrl: string;
+  status: string;
+  message: string;
+  canWatch: boolean;
+  viewerName: string;
+}
+
+export interface VerificationInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  uploadId?: string;
+  /** @pattern ^[a-fA-F0-9]{16}$ */
+  watermarkId?: string;
+}
+
+export interface VerificationMatch {
+  watermarkId: string;
+  viewerName: string;
+  active: boolean;
+}
+
+export type VerificationResultStatus = typeof VerificationResultStatus[keyof typeof VerificationResultStatus];
+
+
+export const VerificationResultStatus = {
+  matched: 'matched',
+  multiple: 'multiple',
+  no_match: 'no_match',
+  no_id: 'no_id',
+} as const;
+
+export interface VerificationResult {
+  status: VerificationResultStatus;
+  detectedIds: string[];
+  matches: VerificationMatch[];
+  warning: string;
+}
+
+export interface PlaybackInput {
+  consent: true;
+}
+
+export interface LeaseInput {
+  leaseId: string;
+}
+
+export interface Playback {
+  otp: string;
+  playbackInfo: string;
+  leaseId: string;
+}
+
+export interface Acknowledgement {
+  ok: boolean;
+}
+
+export interface ExtractionInput {
+  referenceUploadId: string;
+  candidateUploadId: string;
+}
+
+export interface ExtractionResult {
+  candidateId: string;
+  /** @nullable */
+  matchedViewerName: string | null;
+  confidence: number;
+  warning: string;
+}
+
