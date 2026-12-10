@@ -28,3 +28,6 @@ packages = ["ffmpeg", "tesseract"]
 [userenv.shared]
 SCREENROOM_ADMIN_EMAIL = "splen_xplora@rajagiri.edu"
 STUDIO_ADMIN_EMAIL = "extapano@gmail.com"
+
+[objectStorage]
+defaultBucketID = "replit-objstore-ebdf69cf-3eb2-4373-81ec-353aff530273"
