@@ -17,6 +17,7 @@ import {
   buildAdminDirectory,
   extractClerkUserProfile,
   fetchClerkDirectory,
+  getRecentPresenceMap,
   invalidateClerkDirectoryCache,
 } from "../lib/screenroom-directory";
 import { providerStatus, refreshProvider } from "../lib/vdocipher";
@@ -33,6 +34,7 @@ router.get("/admin", async (req, res): Promise<void> => {
     clerkUsers: directory.users,
     viewers: data.viewers,
     activeLeases: data.activeLeases,
+    recentPresence: getRecentPresenceMap(),
     adminEmail: process.env.SCREENROOM_ADMIN_EMAIL,
   });
   res.json(GetScreenroomAdminResponse.parse(normalized({

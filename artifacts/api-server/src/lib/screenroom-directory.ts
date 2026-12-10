@@ -12,6 +12,27 @@ export type ClerkUserSummary = {
   activeClerkSessions: number;
 };
 
+const PRESENCE_TTL_MS = 60_000;
+const recentPresence = new Map<string, number>();
+
+export function recordScreenroomPresence(userId: string, nowMs = Date.now()) {
+  recentPresence.set(userId, nowMs);
+  if (recentPresence.size > 500) {
+    for (const [id, seen] of recentPresence) {
+      if (nowMs - seen > PRESENCE_TTL_MS) recentPresence.delete(id);
+    }
+  }
+}
+
+export function getRecentPresenceMap(nowMs = Date.now()): Map<string, number> {
+  const active = new Map<string, number>();
+  for (const [id, seen] of recentPresence) {
+    if (nowMs - seen <= PRESENCE_TTL_MS) active.set(id, seen);
+    else recentPresence.delete(id);
+  }
+  return active;
+}
+
 export type ViewerRecord = {
   id: string;
   name: string;
@@ -114,6 +135,7 @@ export function buildAdminDirectory(params: {
   clerkUsers: ClerkUserSummary[];
   viewers: ViewerRecord[];
   activeLeases: LeaseRecord[];
+  recentPresence?: Map<string, number>;
   adminEmail?: string | null;
   now?: Date;
 }): {
@@ -123,6 +145,7 @@ export function buildAdminDirectory(params: {
 } {
   const nowMs = (params.now ?? new Date()).getTime();
   const normalizedAdmin = params.adminEmail?.trim().toLowerCase() || "";
+  const presenceMap = params.recentPresence ?? new Map<string, number>();
 
   const liveLeases = params.activeLeases.filter((lease) => {
     const exp = new Date(lease.expiresAt).getTime();
@@ -157,9 +180,10 @@ export function buildAdminDirectory(params: {
     const emailKey = viewer.email.trim().toLowerCase();
     const clerkUser = clerkByEmail.get(emailKey);
     const lease = leaseByViewerId.get(viewer.id);
+    const hasRecentPresence = clerkUser ? presenceMap.has(clerkUser.userId) : false;
     const sessionState: SessionState = lease
       ? "watching"
-      : clerkUser && clerkUser.activeClerkSessions > 0
+      : clerkUser && (clerkUser.activeClerkSessions > 0 || hasRecentPresence)
         ? "signed_in"
         : "offline";
     return {
@@ -179,6 +203,13 @@ export function buildAdminDirectory(params: {
     const viewer = emailKey ? viewerByEmail.get(emailKey) : undefined;
     const isAdmin = Boolean(normalizedAdmin && user.emailVerified && emailKey === normalizedAdmin);
     const lease = (viewer ? leaseByViewerId.get(viewer.id) : undefined) ?? leaseByUserId.get(user.userId);
+    const presenceTs = presenceMap.get(user.userId);
+    const presenceIso = presenceTs ? toIso(presenceTs) : null;
+    const effectiveSessionCount = Math.max(user.activeClerkSessions, presenceTs ? 1 : 0);
+    const effectiveLastActiveAt =
+      presenceIso && (!user.lastActiveAt || new Date(presenceIso).getTime() > new Date(user.lastActiveAt).getTime())
+        ? presenceIso
+        : user.lastActiveAt;
     const accessStatus: AccessStatus = isAdmin
       ? "admin"
       : viewer
@@ -188,7 +219,7 @@ export function buildAdminDirectory(params: {
         : "pending";
     const sessionState: SessionState = lease
       ? "watching"
-      : user.activeClerkSessions > 0
+      : effectiveSessionCount > 0
         ? "signed_in"
         : "offline";
     const watchingHeartbeatAt = lease ? toIso(lease.heartbeatAt) : null;
@@ -205,11 +236,11 @@ export function buildAdminDirectory(params: {
         role: isAdmin ? "admin" : "viewer",
         state: "watching",
         hasAccess: isAdmin || Boolean(viewer?.active),
-        activeSessionCount: Math.max(user.activeClerkSessions, 1),
+        activeSessionCount: Math.max(effectiveSessionCount, 1),
         lastSeenAt: watchingHeartbeatAt,
         expiresAt: watchingExpiresAt,
       });
-    } else if (user.activeClerkSessions > 0) {
+    } else if (effectiveSessionCount > 0) {
       activeSessions.push({
         key: `user:${user.userId}`,
         userId: user.userId,
@@ -219,8 +250,8 @@ export function buildAdminDirectory(params: {
         role: isAdmin ? "admin" : "viewer",
         state: "signed_in",
         hasAccess: isAdmin || Boolean(viewer?.active),
-        activeSessionCount: user.activeClerkSessions,
-        lastSeenAt: user.lastActiveAt ?? user.lastSignInAt,
+        activeSessionCount: effectiveSessionCount,
+        lastSeenAt: effectiveLastActiveAt ?? user.lastSignInAt,
         expiresAt: null,
       });
     }
@@ -233,12 +264,12 @@ export function buildAdminDirectory(params: {
       isAdmin,
       registeredAt: user.registeredAt,
       lastSignInAt: user.lastSignInAt,
-      lastActiveAt: user.lastActiveAt,
+      lastActiveAt: effectiveLastActiveAt,
       accessStatus,
       viewerId: viewer?.id ?? null,
       watermarkId: viewer?.watermarkId ?? null,
       sessionState,
-      activeSessionCount: user.activeClerkSessions,
+      activeSessionCount: effectiveSessionCount,
       watchingHeartbeatAt,
       watchingExpiresAt,
     };
@@ -301,10 +332,9 @@ async function fetchClerkDirectoryUncached(): Promise<{ users: ClerkUserSummary[
 
     const profiles = rawUsers.map(extractClerkUserProfile);
     const activeSessionMap = new Map<string, { count: number; lastActiveAt: string | null }>();
-    const candidates = profiles.filter((u) => u.lastSignInAt || u.lastActiveAt);
 
-    for (let i = 0; i < candidates.length; i += SESSION_BATCH_SIZE) {
-      const batch = candidates.slice(i, i + SESSION_BATCH_SIZE);
+    for (let i = 0; i < profiles.length; i += SESSION_BATCH_SIZE) {
+      const batch = profiles.slice(i, i + SESSION_BATCH_SIZE);
       const settled = await Promise.allSettled(
         batch.map(async (u) => {
           const sessions = await clerkClient.sessions.getSessionList({

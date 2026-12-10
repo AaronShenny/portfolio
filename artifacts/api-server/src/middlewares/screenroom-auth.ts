@@ -1,5 +1,6 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import type { Request, RequestHandler } from "express";
+import { recordScreenroomPresence } from "../lib/screenroom-directory";
 
 export type ScreenroomIdentity = { userId: string; email: string; name: string; role: "admin" | "viewer" };
 const identities = new WeakMap<Request, ScreenroomIdentity>();
@@ -22,6 +23,7 @@ export async function resolveIdentity(req: Request): Promise<ScreenroomIdentity 
     role: owner && email === owner ? "admin" : "viewer",
   };
   identities.set(req, identity);
+  recordScreenroomPresence(userId);
   return identity;
 }
 export const screenroomAuth: RequestHandler = async (req, res, next) => {

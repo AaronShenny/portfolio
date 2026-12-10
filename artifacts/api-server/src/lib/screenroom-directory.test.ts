@@ -102,6 +102,31 @@ test("tracks watching leases ahead of signed-in sessions and ignores expired lea
   assert.equal(bobViewer?.sessionState, "offline");
 });
 
+test("marks users with recent request presence as signed in even if Clerk lastSignInAt is null", () => {
+  const presence = new Map<string, number>([["u-fresh", now.getTime() - 5000]]);
+  const result = buildAdminDirectory({
+    now,
+    viewers: [],
+    clerkUsers: [
+      baseClerkUser({
+        userId: "u-fresh",
+        name: "Fresh Viewer",
+        email: "fresh@example.com",
+        lastSignInAt: null,
+        lastActiveAt: null,
+        activeClerkSessions: 0,
+      }),
+    ],
+    activeLeases: [],
+    recentPresence: presence,
+  });
+
+  assert.equal(result.registeredUsers[0]?.sessionState, "signed_in");
+  assert.equal(result.activeSessions.length, 1);
+  assert.equal(result.activeSessions[0]?.userId, "u-fresh");
+  assert.equal(result.activeSessions[0]?.state, "signed_in");
+});
+
 test("preserves live playback leases even if the Clerk directory is empty", () => {
   const result = buildAdminDirectory({
     now,
