@@ -63,12 +63,16 @@ export default function AdminOverview() {
   if (isLoading || !data)
     return <div className="space-y-4"><Skeleton className="h-10 w-72" /><div className="grid gap-4 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div><Skeleton className="h-96" /></div>;
 
-  const { event, viewers, provider, trialCopyLimit, activity } = data;
+  const { event, viewers, registeredUsers, activeSessions, provider, trialCopyLimit, activity } = data;
+  const activeViewers = viewers.filter((v) => v.active).length;
+  const pendingCount = registeredUsers.filter((u) => u.accessStatus === "pending").length;
+  const watchingCount = activeSessions.filter((s) => s.state === "watching").length;
+  const signedInCount = activeSessions.filter((s) => s.state === "signed_in").length;
   const stats = [
-    { k: "Guests", v: viewers.length, s: `${viewers.filter((v) => v.active).length} active` },
-    { k: "Shared video", v: event.videoId ? event.videoStatus : "none", s: event.videoId ?? "not selected" },
-    { k: "Provider videos", v: `${provider.videoCount}/${trialCopyLimit}`, s: "video slots on account" },
-    { k: "Authorizations", v: viewers.reduce((a, v) => a + v.views, 0), s: "not confirmed views" },
+    { k: "In session now", v: activeSessions.length, s: activeSessions.length > 0 ? `${watchingCount} watching · ${signedInCount} signed in` : "no active sessions" },
+    { k: "Access granted", v: activeViewers, s: `${viewers.length} on list · ${pendingCount} pending` },
+    { k: "Registered", v: registeredUsers.length, s: pendingCount > 0 ? `${pendingCount} awaiting approval` : "all reviewed" },
+    { k: "Shared video", v: event.videoId ? event.videoStatus : "none", s: `${provider.videoCount}/${trialCopyLimit} provider slots` },
   ];
 
   return (
@@ -86,6 +90,30 @@ export default function AdminOverview() {
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Panel kicker="Settings" title="The showing"><EventForm key={event.id} event={event} /></Panel>
         <div className="space-y-6">
+          {(pendingCount > 0 || activeSessions.length > 0) && (
+            <Panel kicker="Live status" title="People & approvals" action={<Link href="/admin/viewers" className="text-xs text-primary" data-testid="link-manage-viewers">Manage</Link>}>
+              <div className="space-y-3 text-sm">
+                {pendingCount > 0 && (
+                  <p data-testid="text-overview-pending">
+                    <span className="font-medium text-primary">{pendingCount} newly registered {pendingCount === 1 ? "user" : "users"}</span> waiting for approval.
+                  </p>
+                )}
+                {activeSessions.length > 0 && (
+                  <ul className="space-y-1.5">
+                    {activeSessions.slice(0, 4).map((s) => (
+                      <li key={s.key} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate font-medium">{s.name}</span>
+                        <Pill tone={s.state === "watching" ? "wine" : "brass"}>{s.state === "watching" ? "Watching" : "Signed in"}</Pill>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link href="/admin/viewers" className="inline-flex items-center gap-1 text-sm text-primary" data-testid="link-review-viewers">
+                  Open Viewers &amp; Approvals <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </Panel>
+          )}
           <Panel kicker="Video provider" title={provider.connected ? "Connected" : provider.configured ? "Configured, not reachable" : "Not configured"}>
             <p className="text-sm text-muted-foreground">{provider.message}</p>
             <p className="mt-3 text-xs text-muted-foreground">Provider trial excludes FairPlay, so some Apple devices and browsers may not play. Test on each guest's likely device.</p>

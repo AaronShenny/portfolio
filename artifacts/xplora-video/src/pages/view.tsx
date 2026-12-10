@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { Redirect } from "wouter";
 import { Show } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useGetScreenroomViewing, getGetScreenroomViewingQueryKey, useStartScreenroomPlayback, useHeartbeatScreenroomPlayback, type Playback } from "@workspace/api-client-react";
+import { useGetScreenroomViewing, getGetScreenroomViewingQueryKey, useStartScreenroomPlayback, useHeartbeatScreenroomPlayback, useEndScreenroomPlayback, type Playback } from "@workspace/api-client-react";
 import { Play, Lock, X } from "lucide-react";
 import { SignOutButton } from "@/components/admin-shell";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errMsg } from "@/lib/screen";
+import { errMsg, basePath } from "@/lib/screen";
 import { ViewingDetails, type ViewingDetailsProps } from "@/components/viewing-details";
 
 function Player({ pb, details, onEnd }: { pb: Playback; details: ViewingDetailsProps; onEnd: (reason: string) => void }) {
   const hb = useHeartbeatScreenroomPlayback();
+  const endLease = useEndScreenroomPlayback();
   const hbRef = useRef(hb.mutateAsync);
   hbRef.current = hb.mutateAsync;
+  const endLeaseRef = useRef(endLease.mutate);
+  endLeaseRef.current = endLease.mutate;
   const endRef = useRef(onEnd);
   endRef.current = onEnd;
 
@@ -22,15 +25,33 @@ function Player({ pb, details, onEnd }: { pb: Playback; details: ViewingDetailsP
         .then((r) => { if (!r.ok) endRef.current("Your session was ended by the server."); })
         .catch((e) => endRef.current(errMsg(e, "Your session could not be renewed.")));
     }, 15000);
-    return () => clearInterval(iv);
+    const onPageHide = () => {
+      fetch(`${basePath}/api/screenroom/playback/end`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leaseId: pb.leaseId }),
+        keepalive: true,
+        credentials: "include",
+      }).catch(() => {});
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      clearInterval(iv);
+      window.removeEventListener("pagehide", onPageHide);
+    };
   }, [pb.leaseId]);
+
+  const handleLeave = () => {
+    endLeaseRef.current({ data: { leaseId: pb.leaseId } });
+    onEnd("Playback stopped.");
+  };
 
   const src = `https://player.vdocipher.com/v2/?otp=${encodeURIComponent(pb.otp)}&playbackInfo=${encodeURIComponent(pb.playbackInfo)}`;
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[hsl(345_40%_5%)]">
       <div className="flex shrink-0 items-start justify-between gap-4 px-5 py-4 text-[hsl(38_40%_85%)]">
         <div className="max-h-[35dvh] min-w-0 flex-1 overflow-y-auto"><ViewingDetails {...details} /></div>
-        <button onClick={() => onEnd("Playback stopped.")} className="inline-flex shrink-0 items-center gap-1 py-1 text-sm opacity-70 hover:opacity-100" data-testid="button-leave"><X className="h-4 w-4" />Leave</button>
+        <button onClick={handleLeave} className="inline-flex shrink-0 items-center gap-1 py-1 text-sm opacity-70 hover:opacity-100" data-testid="button-leave"><X className="h-4 w-4" />Leave</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center px-2 pb-4">
         <div className="h-full w-full max-w-6xl">

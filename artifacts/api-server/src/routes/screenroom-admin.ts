@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { clerkClient } from "@clerk/express";
+import { eq, inArray } from "drizzle-orm";
 import { db, screeningEvents, screeningJobs, screeningUploads, screeningViewers, screeningLeases, screeningMarks } from "@workspace/db";
 import {
   GetScreenroomAdminResponse, UpdateScreenroomEventBody, UpdateScreenroomEventResponse,
@@ -8,20 +9,42 @@ import {
   UpdateScreenroomViewerResponse, RequestScreenroomUploadBody, RequestScreenroomUploadResponse,
   CheckScreenroomProviderResponse,
   UpdateScreenroomViewerParams, DeleteScreenroomViewerParams,
+  ApproveScreenroomRegistrationParams, ApproveScreenroomRegistrationResponse,
 } from "@workspace/api-zod";
 import { identityOf, screenroomAdmin } from "../middlewares/screenroom-auth";
 import { audit, dashboardData } from "../lib/screenroom-store";
+import {
+  buildAdminDirectory,
+  extractClerkUserProfile,
+  fetchClerkDirectory,
+  invalidateClerkDirectoryCache,
+} from "../lib/screenroom-directory";
 import { providerStatus, refreshProvider } from "../lib/vdocipher";
 import { storage, removeUpload } from "../lib/screenroom-media";
 import { normalizeRulebookUrl } from "../lib/screenroom-content";
 
 const router: IRouter = Router();
-router.use(["/admin", "/event", "/viewers", "/provider", "/uploads", "/prepare"], screenroomAdmin);
+router.use(["/admin", "/event", "/viewers", "/registrations", "/provider", "/uploads", "/prepare"], screenroomAdmin);
 const normalized = (value: unknown) => JSON.parse(JSON.stringify(value));
-router.get("/admin", async (_req, res): Promise<void> => {
-  const data = await dashboardData();
+router.get("/admin", async (req, res): Promise<void> => {
+  const forceRefresh = req.query.refresh === "1";
+  const [data, directory] = await Promise.all([dashboardData(), fetchClerkDirectory(forceRefresh)]);
+  const { viewers, registeredUsers, activeSessions } = buildAdminDirectory({
+    clerkUsers: directory.users,
+    viewers: data.viewers,
+    activeLeases: data.activeLeases,
+    adminEmail: process.env.SCREENROOM_ADMIN_EMAIL,
+  });
   res.json(GetScreenroomAdminResponse.parse(normalized({
-    ...data, provider: providerStatus, trialCopyLimit: 4,
+    event: data.event,
+    viewers,
+    registeredUsers,
+    activeSessions,
+    directoryWarning: directory.warning,
+    activity: data.activity,
+    jobs: data.jobs,
+    provider: providerStatus,
+    trialCopyLimit: 4,
     watermarkStatus: "One shared DRM video with a different visible name and viewer ID for each authorized viewer. Hidden watermarking is not used.",
   })));
 });
@@ -56,10 +79,66 @@ router.post("/viewers", async (req, res): Promise<void> => {
       return record!;
     });
     await audit(`Viewer access added for ${viewer!.name}. Share the viewing link manually; no invitation email was sent.`);
+    invalidateClerkDirectoryCache();
     res.status(201).json(CreateScreenroomViewerResponse.parse(normalized(viewer)));
   } catch (err) {
     if ((err as { cause?: { code?: string } }).cause?.code === "23505") {
       res.status(409).json({ error: "A viewer with that email already exists." }); return;
+    }
+    throw err;
+  }
+});
+router.post("/registrations/:userId/approve", async (req, res): Promise<void> => {
+  const { userId } = ApproveScreenroomRegistrationParams.parse(req.params);
+  let clerkUser;
+  try {
+    clerkUser = await clerkClient.users.getUser(userId);
+  } catch {
+    res.status(404).json({ error: "Registered account not found." }); return;
+  }
+  const profile = extractClerkUserProfile(clerkUser);
+  if (!profile.email) {
+    res.status(400).json({ error: "This account does not have an email address yet." }); return;
+  }
+  const [existing] = await db.select().from(screeningViewers).where(eq(screeningViewers.email, profile.email));
+  if (existing) {
+    if (existing.active) {
+      res.json(ApproveScreenroomRegistrationResponse.parse(normalized(existing))); return;
+    }
+    const [restored] = await db.update(screeningViewers).set({ active: true }).where(eq(screeningViewers.id, existing.id)).returning();
+    if (!restored) { res.status(404).json({ error: "Viewer not found." }); return; }
+    await audit(`Approved and restored access for ${restored.name}.`);
+    invalidateClerkDirectoryCache();
+    res.json(ApproveScreenroomRegistrationResponse.parse(normalized(restored)));
+    return;
+  }
+  const viewers = await db.select({ id: screeningViewers.id }).from(screeningViewers);
+  if (viewers.length >= 10) {
+    res.status(409).json({ error: "This event is limited to ten viewer records." }); return;
+  }
+  try {
+    const viewer = await db.transaction(async (tx) => {
+      const [record] = await tx.insert(screeningViewers).values({
+        id: randomUUID(),
+        name: profile.name,
+        email: profile.email,
+        watermarkId: randomBytes(8).toString("hex"),
+        active: true,
+      }).returning();
+      await tx.insert(screeningMarks).values({ watermarkId: record!.watermarkId, viewerName: record!.name });
+      return record!;
+    });
+    await audit(`Approved registered user ${viewer.name} (${viewer.email}) for screening access.`);
+    invalidateClerkDirectoryCache();
+    res.json(ApproveScreenroomRegistrationResponse.parse(normalized(viewer)));
+  } catch (err) {
+    if ((err as { cause?: { code?: string } }).cause?.code === "23505") {
+      const [already] = await db.select().from(screeningViewers).where(eq(screeningViewers.email, profile.email));
+      if (already) {
+        invalidateClerkDirectoryCache();
+        res.json(ApproveScreenroomRegistrationResponse.parse(normalized(already)));
+        return;
+      }
     }
     throw err;
   }
@@ -71,6 +150,7 @@ router.patch("/viewers/:id", async (req, res): Promise<void> => {
   if (!viewer) { res.status(404).json({ error: "Viewer not found." }); return; }
   if (!input.active) await db.delete(screeningLeases).where(eq(screeningLeases.viewerId, id));
   await audit(`${viewer.name}'s access was ${input.active ? "restored" : "revoked"}. Existing provider licenses may remain valid.`);
+  invalidateClerkDirectoryCache();
   res.json(UpdateScreenroomViewerResponse.parse(normalized(viewer)));
 });
 router.delete("/viewers/:id", async (req, res): Promise<void> => {
@@ -81,6 +161,7 @@ router.delete("/viewers/:id", async (req, res): Promise<void> => {
   if (!viewer) { res.status(404).json({ error: "Viewer not found." }); return; }
   await db.delete(screeningLeases).where(eq(screeningLeases.viewerId, id));
   await audit(`Removed ${viewer.name}'s access. The shared video and viewer ID mapping were retained.`);
+  invalidateClerkDirectoryCache();
   res.status(204).end();
 });
 router.post("/provider", async (_req, res): Promise<void> => {

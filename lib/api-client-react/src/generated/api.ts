@@ -774,6 +774,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDeleteScreenroomViewerMutationOptions(options));
     }
 
+export const getApproveScreenroomRegistrationUrl = (userId: string,) => {
+
+
+
+
+  return `/api/screenroom/registrations/${userId}/approve`
+}
+
+export const approveScreenroomRegistration = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<Viewer> => {
+
+  return customFetch<Viewer>(getApproveScreenroomRegistrationUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApproveScreenroomRegistrationMutationKey = () => ['approveScreenroomRegistration'] as const;
+
+export const getApproveScreenroomRegistrationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveScreenroomRegistration>>, TError,ApproveScreenroomRegistrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveScreenroomRegistration>>, TError,ApproveScreenroomRegistrationMutationVariables, TContext> => {
+
+const mutationKey = getApproveScreenroomRegistrationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveScreenroomRegistration>>, ApproveScreenroomRegistrationMutationVariables> = (props) => {
+          const {userId} = props ?? {};
+
+          return  approveScreenroomRegistration(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveScreenroomRegistrationMutationResult = NonNullable<Awaited<ReturnType<typeof approveScreenroomRegistration>>>
+
+    export type ApproveScreenroomRegistrationMutationError = ErrorType<unknown>
+    export type ApproveScreenroomRegistrationMutationVariables = {userId: string}
+
+    export const useApproveScreenroomRegistration = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveScreenroomRegistration>>, TError,ApproveScreenroomRegistrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveScreenroomRegistration>>,
+        TError,
+        ApproveScreenroomRegistrationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveScreenroomRegistrationMutationOptions(options));
+    }
+
 export const getCheckScreenroomProviderUrl = () => {
 
 
@@ -1321,6 +1389,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getHeartbeatScreenroomPlaybackMutationOptions(options));
+    }
+
+export const getEndScreenroomPlaybackUrl = () => {
+
+
+
+
+  return `/api/screenroom/playback/end`
+}
+
+export const endScreenroomPlayback = async (leaseInput: LeaseInput, options?: Parameters<typeof customFetch>[1]): Promise<Acknowledgement> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Acknowledgement>(getEndScreenroomPlaybackUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(leaseInput)
+  }
+);}
+
+
+
+
+
+export const getEndScreenroomPlaybackMutationKey = () => ['endScreenroomPlayback'] as const;
+
+export const getEndScreenroomPlaybackMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endScreenroomPlayback>>, TError,EndScreenroomPlaybackMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endScreenroomPlayback>>, TError,EndScreenroomPlaybackMutationVariables, TContext> => {
+
+const mutationKey = getEndScreenroomPlaybackMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endScreenroomPlayback>>, EndScreenroomPlaybackMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  endScreenroomPlayback(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndScreenroomPlaybackMutationResult = NonNullable<Awaited<ReturnType<typeof endScreenroomPlayback>>>
+    export type EndScreenroomPlaybackMutationBody = BodyType<LeaseInput>
+    export type EndScreenroomPlaybackMutationError = ErrorType<unknown>
+    export type EndScreenroomPlaybackMutationVariables = {data: BodyType<LeaseInput>}
+
+    export const useEndScreenroomPlayback = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endScreenroomPlayback>>, TError,EndScreenroomPlaybackMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof endScreenroomPlayback>>,
+        TError,
+        EndScreenroomPlaybackMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndScreenroomPlaybackMutationOptions(options));
     }
 
 export const getExtractScreenroomWatermarkUrl = () => {

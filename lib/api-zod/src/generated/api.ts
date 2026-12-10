@@ -133,8 +133,43 @@ export const GetScreenroomAdminResponse = zod.object({
   "videoStatus": zod.string(),
   "views": zod.number().int(),
   "lastViewedAt": zod.string().nullable(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "registered": zod.boolean().optional(),
+  "emailVerified": zod.boolean().optional(),
+  "sessionState": zod.enum(['watching', 'signed_in', 'offline']).optional(),
+  "watchingHeartbeatAt": zod.string().nullish()
 })),
+  "registeredUsers": zod.array(zod.object({
+  "userId": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "emailVerified": zod.boolean(),
+  "isAdmin": zod.boolean(),
+  "registeredAt": zod.string(),
+  "lastSignInAt": zod.string().nullable(),
+  "lastActiveAt": zod.string().nullable(),
+  "accessStatus": zod.enum(['admin', 'approved', 'paused', 'pending']),
+  "viewerId": zod.string().nullable(),
+  "watermarkId": zod.string().nullable(),
+  "sessionState": zod.enum(['watching', 'signed_in', 'offline']),
+  "activeSessionCount": zod.number().int(),
+  "watchingHeartbeatAt": zod.string().nullable(),
+  "watchingExpiresAt": zod.string().nullable()
+})),
+  "activeSessions": zod.array(zod.object({
+  "key": zod.string(),
+  "userId": zod.string().nullable(),
+  "viewerId": zod.string().nullable(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['admin', 'viewer']),
+  "state": zod.enum(['watching', 'signed_in']),
+  "hasAccess": zod.boolean(),
+  "activeSessionCount": zod.number().int(),
+  "lastSeenAt": zod.string().nullable(),
+  "expiresAt": zod.string().nullable()
+})),
+  "directoryWarning": zod.string().nullable(),
   "activity": zod.array(zod.object({
   "id": zod.string(),
   "message": zod.string(),
@@ -220,7 +255,11 @@ export const CreateScreenroomViewerResponse = zod.object({
   "videoStatus": zod.string(),
   "views": zod.number().int(),
   "lastViewedAt": zod.string().nullable(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "registered": zod.boolean().optional(),
+  "emailVerified": zod.boolean().optional(),
+  "sessionState": zod.enum(['watching', 'signed_in', 'offline']).optional(),
+  "watchingHeartbeatAt": zod.string().nullish()
 })
 
 
@@ -242,7 +281,11 @@ export const UpdateScreenroomViewerResponse = zod.object({
   "videoStatus": zod.string(),
   "views": zod.number().int(),
   "lastViewedAt": zod.string().nullable(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "registered": zod.boolean().optional(),
+  "emailVerified": zod.boolean().optional(),
+  "sessionState": zod.enum(['watching', 'signed_in', 'offline']).optional(),
+  "watchingHeartbeatAt": zod.string().nullish()
 })
 
 
@@ -251,6 +294,28 @@ export const DeleteScreenroomViewerParams = zod.object({
 })
 
 export const DeleteScreenroomViewerResponse = zod.void()
+
+
+export const ApproveScreenroomRegistrationParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const ApproveScreenroomRegistrationResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "watermarkId": zod.string(),
+  "active": zod.boolean(),
+  "videoId": zod.string().nullable(),
+  "videoStatus": zod.string(),
+  "views": zod.number().int(),
+  "lastViewedAt": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "registered": zod.boolean().optional(),
+  "emailVerified": zod.boolean().optional(),
+  "sessionState": zod.enum(['watching', 'signed_in', 'offline']).optional(),
+  "watchingHeartbeatAt": zod.string().nullish()
+})
 
 
 export const CheckScreenroomProviderResponse = zod.object({
@@ -357,6 +422,15 @@ export const HeartbeatScreenroomPlaybackBody = zod.object({
 })
 
 export const HeartbeatScreenroomPlaybackResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+export const EndScreenroomPlaybackBody = zod.object({
+  "leaseId": zod.string()
+})
+
+export const EndScreenroomPlaybackResponse = zod.object({
   "ok": zod.boolean()
 })
 

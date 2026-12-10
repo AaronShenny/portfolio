@@ -117,6 +117,15 @@ export interface ViewerUpdate {
   active: boolean;
 }
 
+export type ViewerSessionState = typeof ViewerSessionState[keyof typeof ViewerSessionState];
+
+
+export const ViewerSessionState = {
+  watching: 'watching',
+  signed_in: 'signed_in',
+  offline: 'offline',
+} as const;
+
 export interface Viewer {
   id: string;
   name: string;
@@ -130,6 +139,88 @@ export interface Viewer {
   /** @nullable */
   lastViewedAt: string | null;
   createdAt: string;
+  registered?: boolean;
+  emailVerified?: boolean;
+  sessionState?: ViewerSessionState;
+  /** @nullable */
+  watchingHeartbeatAt?: string | null;
+}
+
+export type RegisteredUserAccessStatus = typeof RegisteredUserAccessStatus[keyof typeof RegisteredUserAccessStatus];
+
+
+export const RegisteredUserAccessStatus = {
+  admin: 'admin',
+  approved: 'approved',
+  paused: 'paused',
+  pending: 'pending',
+} as const;
+
+export type RegisteredUserSessionState = typeof RegisteredUserSessionState[keyof typeof RegisteredUserSessionState];
+
+
+export const RegisteredUserSessionState = {
+  watching: 'watching',
+  signed_in: 'signed_in',
+  offline: 'offline',
+} as const;
+
+export interface RegisteredUser {
+  userId: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  isAdmin: boolean;
+  registeredAt: string;
+  /** @nullable */
+  lastSignInAt: string | null;
+  /** @nullable */
+  lastActiveAt: string | null;
+  accessStatus: RegisteredUserAccessStatus;
+  /** @nullable */
+  viewerId: string | null;
+  /** @nullable */
+  watermarkId: string | null;
+  sessionState: RegisteredUserSessionState;
+  activeSessionCount: number;
+  /** @nullable */
+  watchingHeartbeatAt: string | null;
+  /** @nullable */
+  watchingExpiresAt: string | null;
+}
+
+export type ActiveSessionRole = typeof ActiveSessionRole[keyof typeof ActiveSessionRole];
+
+
+export const ActiveSessionRole = {
+  admin: 'admin',
+  viewer: 'viewer',
+} as const;
+
+export type ActiveSessionState = typeof ActiveSessionState[keyof typeof ActiveSessionState];
+
+
+export const ActiveSessionState = {
+  watching: 'watching',
+  signed_in: 'signed_in',
+} as const;
+
+export interface ActiveSession {
+  key: string;
+  /** @nullable */
+  userId: string | null;
+  /** @nullable */
+  viewerId: string | null;
+  name: string;
+  email: string;
+  role: ActiveSessionRole;
+  state: ActiveSessionState;
+  hasAccess: boolean;
+  activeSessionCount: number;
+  /** @nullable */
+  lastSeenAt: string | null;
+  /** @nullable */
+  expiresAt: string | null;
 }
 
 export interface Activity {
@@ -167,6 +258,10 @@ export interface Job {
 export interface AdminDashboard {
   event: Event;
   viewers: Viewer[];
+  registeredUsers: RegisteredUser[];
+  activeSessions: ActiveSession[];
+  /** @nullable */
+  directoryWarning: string | null;
   activity: Activity[];
   jobs: Job[];
   provider: ProviderStatus;

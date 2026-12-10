@@ -5,15 +5,21 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ActiveSession } from './activeSession';
 import type { Activity } from './activity';
 import type { Event } from './event';
 import type { Job } from './job';
 import type { ProviderStatus } from './providerStatus';
+import type { RegisteredUser } from './registeredUser';
 import type { Viewer } from './viewer';
 
 export interface AdminDashboard {
   event: Event;
   viewers: Viewer[];
+  registeredUsers: RegisteredUser[];
+  activeSessions: ActiveSession[];
+  /** @nullable */
+  directoryWarning: string | null;
   activity: Activity[];
   jobs: Job[];
   provider: ProviderStatus;

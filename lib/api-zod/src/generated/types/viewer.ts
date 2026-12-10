@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ViewerSessionState } from './viewerSessionState';
 
 export interface Viewer {
   id: string;
@@ -19,4 +20,9 @@ export interface Viewer {
   /** @nullable */
   lastViewedAt: string | null;
   createdAt: string;
+  registered?: boolean;
+  emailVerified?: boolean;
+  sessionState?: ViewerSessionState;
+  /** @nullable */
+  watchingHeartbeatAt?: string | null;
 }

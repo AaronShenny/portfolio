@@ -1,5 +1,5 @@
-import { db, pool, screeningActivity, screeningEvents, screeningJobs, screeningViewers } from "@workspace/db";
-import { desc, eq } from "drizzle-orm";
+import { db, pool, screeningActivity, screeningEvents, screeningJobs, screeningLeases, screeningViewers } from "@workspace/db";
+import { desc, eq, gt } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
 export async function audit(message: string) {
@@ -19,13 +19,14 @@ export async function getEvent() {
 }
 export async function dashboardData() {
   await recoverInterruptedJobs();
-  const [event, viewers, activity, jobs] = await Promise.all([
+  const [event, viewers, activeLeases, activity, jobs] = await Promise.all([
     getEvent(),
     db.select().from(screeningViewers).orderBy(desc(screeningViewers.createdAt)),
+    db.select().from(screeningLeases).where(gt(screeningLeases.expiresAt, new Date())),
     db.select().from(screeningActivity).orderBy(desc(screeningActivity.createdAt)).limit(50),
     db.select().from(screeningJobs).orderBy(desc(screeningJobs.createdAt)).limit(10),
   ]);
-  return { event, viewers, activity, jobs };
+  return { event, viewers, activeLeases, activity, jobs };
 }
 export async function recoverInterruptedJobs() {
   const recovered = await pool.query(

@@ -5,6 +5,7 @@ import { db, pool, screeningLeases, screeningViewers } from "@workspace/db";
 import {
   GetScreenroomViewingResponse, StartScreenroomPlaybackBody, StartScreenroomPlaybackResponse,
   HeartbeatScreenroomPlaybackBody, HeartbeatScreenroomPlaybackResponse,
+  EndScreenroomPlaybackBody, EndScreenroomPlaybackResponse,
 } from "@workspace/api-zod";
 import { identityOf } from "../middlewares/screenroom-auth";
 import { audit, getEvent } from "../lib/screenroom-store";
@@ -16,9 +17,12 @@ router.get("/viewing", async (req, res): Promise<void> => {
   const identity = identityOf(req);
   const [viewer] = await db.select().from(screeningViewers).where(eq(screeningViewers.email, identity.email));
   if (!viewer || !viewer.active) {
+    const message = !viewer
+      ? "Your account is registered and waiting for organizer approval."
+      : "Your access is currently paused. Contact the organizer.";
     res.json(GetScreenroomViewingResponse.parse({
       title: "Private screening", description: "", rulebookUrl: "", viewerName: identity.name,
-      status: "no_access", canWatch: false, message: "This account has no active invitation. Contact the organizer.",
+      status: !viewer ? "pending_approval" : "no_access", canWatch: false, message,
     })); return;
   }
   const event = await getEvent();
@@ -83,5 +87,11 @@ router.post("/heartbeat", async (req, res): Promise<void> => {
     [leaseId, identity.userId, identity.email]);
   if (!result.rowCount) { res.status(403).json({ error: "Access was revoked or playback started elsewhere. You can play again while your access is active." }); return; }
   res.json(HeartbeatScreenroomPlaybackResponse.parse({ ok: true }));
+});
+router.post("/playback/end", async (req, res): Promise<void> => {
+  const { leaseId } = EndScreenroomPlaybackBody.parse(req.body);
+  const identity = identityOf(req);
+  await db.delete(screeningLeases).where(and(eq(screeningLeases.id, leaseId), eq(screeningLeases.userId, identity.userId)));
+  res.json(EndScreenroomPlaybackResponse.parse({ ok: true }));
 });
 export default router;

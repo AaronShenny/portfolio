@@ -7,6 +7,9 @@
  */
 
 export * from './acknowledgement';
+export * from './activeSession';
+export * from './activeSessionRole';
+export * from './activeSessionState';
 export * from './activity';
 export * from './adminDashboard';
 export * from './event';
@@ -27,6 +30,9 @@ export * from './leaseInput';
 export * from './playback';
 export * from './playbackInput';
 export * from './providerStatus';
+export * from './registeredUser';
+export * from './registeredUserAccessStatus';
+export * from './registeredUserSessionState';
 export * from './sharedVideoInput';
 export * from './sharedVideoSelection';
 export * from './uploadInput';
@@ -38,5 +44,6 @@ export * from './verificationResult';
 export * from './verificationResultStatus';
 export * from './viewer';
 export * from './viewerInput';
+export * from './viewerSessionState';
 export * from './viewerUpdate';
 export * from './viewing';

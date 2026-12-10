@@ -138,6 +138,22 @@ paths:
       responses:
         '204':
           description: Viewer access removed; provider copy retained
+  /screenroom/registrations/{userId}/approve:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: approveScreenroomRegistration
+      responses:
+        '200':
+          description: Registered user approved for screening access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Viewer'
   /screenroom/provider:
     post:
       operationId: checkScreenroomProvider
@@ -233,6 +249,22 @@ paths:
       responses:
         '200':
           description: Access is still valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acknowledgement'
+  /screenroom/playback/end:
+    post:
+      operationId: endScreenroomPlayback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaseInput'
+      responses:
+        '200':
+          description: Playback lease cleared
           content:
             application/json:
               schema:
@@ -465,6 +497,141 @@ components:
             - 'null'
         createdAt:
           type: string
+        registered:
+          type: boolean
+        emailVerified:
+          type: boolean
+        sessionState:
+          type: string
+          enum:
+            - watching
+            - signed_in
+            - offline
+        watchingHeartbeatAt:
+          type:
+            - string
+            - 'null'
+    RegisteredUser:
+      type: object
+      required:
+        - userId
+        - name
+        - email
+        - emailVerified
+        - isAdmin
+        - registeredAt
+        - lastSignInAt
+        - lastActiveAt
+        - accessStatus
+        - viewerId
+        - watermarkId
+        - sessionState
+        - activeSessionCount
+        - watchingHeartbeatAt
+        - watchingExpiresAt
+      properties:
+        userId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        emailVerified:
+          type: boolean
+        isAdmin:
+          type: boolean
+        registeredAt:
+          type: string
+        lastSignInAt:
+          type:
+            - string
+            - 'null'
+        lastActiveAt:
+          type:
+            - string
+            - 'null'
+        accessStatus:
+          type: string
+          enum:
+            - admin
+            - approved
+            - paused
+            - pending
+        viewerId:
+          type:
+            - string
+            - 'null'
+        watermarkId:
+          type:
+            - string
+            - 'null'
+        sessionState:
+          type: string
+          enum:
+            - watching
+            - signed_in
+            - offline
+        activeSessionCount:
+          type: integer
+        watchingHeartbeatAt:
+          type:
+            - string
+            - 'null'
+        watchingExpiresAt:
+          type:
+            - string
+            - 'null'
+    ActiveSession:
+      type: object
+      required:
+        - key
+        - userId
+        - viewerId
+        - name
+        - email
+        - role
+        - state
+        - hasAccess
+        - activeSessionCount
+        - lastSeenAt
+        - expiresAt
+      properties:
+        key:
+          type: string
+        userId:
+          type:
+            - string
+            - 'null'
+        viewerId:
+          type:
+            - string
+            - 'null'
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum:
+            - admin
+            - viewer
+        state:
+          type: string
+          enum:
+            - watching
+            - signed_in
+        hasAccess:
+          type: boolean
+        activeSessionCount:
+          type: integer
+        lastSeenAt:
+          type:
+            - string
+            - 'null'
+        expiresAt:
+          type:
+            - string
+            - 'null'
     Activity:
       type: object
       required:
@@ -526,6 +693,9 @@ components:
       required:
         - event
         - viewers
+        - registeredUsers
+        - activeSessions
+        - directoryWarning
         - activity
         - jobs
         - provider
@@ -538,6 +708,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Viewer'
+        registeredUsers:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisteredUser'
+        activeSessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActiveSession'
+        directoryWarning:
+          type:
+            - string
+            - 'null'
         activity:
           type: array
           items:
