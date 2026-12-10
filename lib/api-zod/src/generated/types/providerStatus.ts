@@ -5,10 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ProviderStatusSecretSource } from './providerStatusSecretSource';
 
 export interface ProviderStatus {
   configured: boolean;
   connected: boolean;
   videoCount: number;
   message: string;
+  secretSource: ProviderStatusSecretSource;
 }

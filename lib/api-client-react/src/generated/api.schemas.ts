@@ -239,11 +239,29 @@ export interface Activity {
   createdAt: string;
 }
 
+export interface ProviderSecretInput {
+  /**
+     * @maxLength 512
+     * @nullable
+     */
+  apiSecret: string | null;
+}
+
+export type ProviderStatusSecretSource = typeof ProviderStatusSecretSource[keyof typeof ProviderStatusSecretSource];
+
+
+export const ProviderStatusSecretSource = {
+  custom: 'custom',
+  environment: 'environment',
+  none: 'none',
+} as const;
+
 export interface ProviderStatus {
   configured: boolean;
   connected: boolean;
   videoCount: number;
   message: string;
+  secretSource: ProviderStatusSecretSource;
 }
 
 export type JobStatus = typeof JobStatus[keyof typeof JobStatus];

@@ -11,6 +11,7 @@ export const screeningEvents = pgTable("screening_events", {
   status: text("status").notNull().default("draft"),
   visibleWatermark: boolean("visible_watermark").notNull().default(true),
   seatLimit: integer("seat_limit").notNull().default(20),
+  providerSecretEncrypted: text("provider_secret_encrypted"),
   videoId: text("video_id"),
   videoStatus: text("video_status").notNull().default("not_uploaded"),
 });

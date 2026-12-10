@@ -193,7 +193,8 @@ export const GetScreenroomAdminResponse = zod.object({
   "configured": zod.boolean(),
   "connected": zod.boolean(),
   "videoCount": zod.number().int(),
-  "message": zod.string()
+  "message": zod.string(),
+  "secretSource": zod.enum(['custom', 'environment', 'none'])
 }),
   "watermarkStatus": zod.string(),
   "trialCopyLimit": zod.number().int()
@@ -337,7 +338,25 @@ export const CheckScreenroomProviderResponse = zod.object({
   "configured": zod.boolean(),
   "connected": zod.boolean(),
   "videoCount": zod.number().int(),
-  "message": zod.string()
+  "message": zod.string(),
+  "secretSource": zod.enum(['custom', 'environment', 'none'])
+})
+
+
+export const updateScreenroomProviderSecretBodyApiSecretMax = 512;
+
+
+
+export const UpdateScreenroomProviderSecretBody = zod.object({
+  "apiSecret": zod.string().max(updateScreenroomProviderSecretBodyApiSecretMax).nullable()
+})
+
+export const UpdateScreenroomProviderSecretResponse = zod.object({
+  "configured": zod.boolean(),
+  "connected": zod.boolean(),
+  "videoCount": zod.number().int(),
+  "message": zod.string(),
+  "secretSource": zod.enum(['custom', 'environment', 'none'])
 })
 
 

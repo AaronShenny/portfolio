@@ -164,6 +164,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProviderStatus'
+  /screenroom/provider/secret:
+    put:
+      operationId: updateScreenroomProviderSecret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderSecretInput'
+      responses:
+        '200':
+          description: Updated provider API key and checked connection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderStatus'
   /screenroom/uploads:
     post:
       operationId: requestScreenroomUpload
@@ -654,6 +670,16 @@ components:
           type: string
         createdAt:
           type: string
+    ProviderSecretInput:
+      type: object
+      required:
+        - apiSecret
+      properties:
+        apiSecret:
+          type:
+            - string
+            - 'null'
+          maxLength: 512
     ProviderStatus:
       type: object
       required:
@@ -661,6 +687,7 @@ components:
         - connected
         - videoCount
         - message
+        - secretSource
       properties:
         configured:
           type: boolean
@@ -670,6 +697,12 @@ components:
           type: integer
         message:
           type: string
+        secretSource:
+          type: string
+          enum:
+            - custom
+            - environment
+            - none
     Job:
       type: object
       required:
