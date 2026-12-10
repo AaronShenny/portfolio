@@ -106,6 +106,10 @@ export const getScreenroomAdminResponseEventOneDescriptionMax = 1000;
 
 export const getScreenroomAdminResponseEventOneRulebookUrlMax = 2048;
 
+export const getScreenroomAdminResponseEventOneSeatLimitMax = 500;
+
+export const getScreenroomAdminResponseEventTwoSeatLimitMax = 500;
+
 
 
 export const GetScreenroomAdminResponse = zod.object({
@@ -116,10 +120,12 @@ export const GetScreenroomAdminResponse = zod.object({
   "startsAt": zod.coerce.date().nullable(),
   "endsAt": zod.coerce.date().nullable(),
   "status": zod.enum(['draft', 'open', 'closed']),
-  "visibleWatermark": zod.boolean()
+  "visibleWatermark": zod.boolean(),
+  "seatLimit": zod.number().int().min(1).max(getScreenroomAdminResponseEventOneSeatLimitMax)
 }).and(zod.object({
   "id": zod.string(),
   "rulebookUrl": zod.string(),
+  "seatLimit": zod.number().int().min(1).max(getScreenroomAdminResponseEventTwoSeatLimitMax),
   "videoId": zod.string().nullable(),
   "videoStatus": zod.string()
 })),
@@ -200,6 +206,8 @@ export const updateScreenroomEventBodyDescriptionMax = 1000;
 
 export const updateScreenroomEventBodyRulebookUrlMax = 2048;
 
+export const updateScreenroomEventBodySeatLimitMax = 500;
+
 
 
 export const UpdateScreenroomEventBody = zod.object({
@@ -209,7 +217,8 @@ export const UpdateScreenroomEventBody = zod.object({
   "startsAt": zod.coerce.date().nullable(),
   "endsAt": zod.coerce.date().nullable(),
   "status": zod.enum(['draft', 'open', 'closed']),
-  "visibleWatermark": zod.boolean()
+  "visibleWatermark": zod.boolean(),
+  "seatLimit": zod.number().int().min(1).max(updateScreenroomEventBodySeatLimitMax).optional()
 })
 
 export const updateScreenroomEventResponseOneTitleMax = 100;
@@ -217,6 +226,10 @@ export const updateScreenroomEventResponseOneTitleMax = 100;
 export const updateScreenroomEventResponseOneDescriptionMax = 1000;
 
 export const updateScreenroomEventResponseOneRulebookUrlMax = 2048;
+
+export const updateScreenroomEventResponseOneSeatLimitMax = 500;
+
+export const updateScreenroomEventResponseTwoSeatLimitMax = 500;
 
 
 
@@ -227,10 +240,12 @@ export const UpdateScreenroomEventResponse = zod.object({
   "startsAt": zod.coerce.date().nullable(),
   "endsAt": zod.coerce.date().nullable(),
   "status": zod.enum(['draft', 'open', 'closed']),
-  "visibleWatermark": zod.boolean()
+  "visibleWatermark": zod.boolean(),
+  "seatLimit": zod.number().int().min(1).max(updateScreenroomEventResponseOneSeatLimitMax)
 }).and(zod.object({
   "id": zod.string(),
   "rulebookUrl": zod.string(),
+  "seatLimit": zod.number().int().min(1).max(updateScreenroomEventResponseTwoSeatLimitMax),
   "videoId": zod.string().nullable(),
   "videoStatus": zod.string()
 }))
@@ -360,6 +375,10 @@ export const selectScreenroomVideoResponseOneDescriptionMax = 1000;
 
 export const selectScreenroomVideoResponseOneRulebookUrlMax = 2048;
 
+export const selectScreenroomVideoResponseOneSeatLimitMax = 500;
+
+export const selectScreenroomVideoResponseTwoSeatLimitMax = 500;
+
 
 
 export const SelectScreenroomVideoResponse = zod.object({
@@ -369,10 +388,12 @@ export const SelectScreenroomVideoResponse = zod.object({
   "startsAt": zod.coerce.date().nullable(),
   "endsAt": zod.coerce.date().nullable(),
   "status": zod.enum(['draft', 'open', 'closed']),
-  "visibleWatermark": zod.boolean()
+  "visibleWatermark": zod.boolean(),
+  "seatLimit": zod.number().int().min(1).max(selectScreenroomVideoResponseOneSeatLimitMax)
 }).and(zod.object({
   "id": zod.string(),
   "rulebookUrl": zod.string(),
+  "seatLimit": zod.number().int().min(1).max(selectScreenroomVideoResponseTwoSeatLimitMax),
   "videoId": zod.string().nullable(),
   "videoStatus": zod.string()
 }))

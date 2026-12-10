@@ -17,14 +17,17 @@ function EventForm({ event }: { event: Event }) {
   const [title, setTitle] = useState(event.title);
   const [description, setDescription] = useState(event.description);
   const [rulebookUrl, setRulebookUrl] = useState(event.rulebookUrl ?? "");
+  const [seatLimit, setSeatLimit] = useState(String(event.seatLimit ?? 20));
   const update = useUpdateScreenroomEvent();
   const refresh = useRefreshDashboard();
   const { toast } = useToast();
-  const bad = !title.trim();
+  const parsedSeats = Number(seatLimit);
+  const badSeats = !Number.isInteger(parsedSeats) || parsedSeats < 1 || parsedSeats > 500;
+  const bad = !title.trim() || badSeats;
 
   const save = () =>
     update.mutate(
-      { data: { title: title.trim(), description, rulebookUrl: rulebookUrl.trim(), startsAt: null, endsAt: null, status: "open", visibleWatermark: true } },
+      { data: { title: title.trim(), description, rulebookUrl: rulebookUrl.trim(), seatLimit: parsedSeats, startsAt: null, endsAt: null, status: "open", visibleWatermark: true } },
       { onSuccess: () => { refresh(); toast({ title: "Event saved" }); }, onError: (e) => toast({ title: "Could not save", description: errMsg(e), variant: "destructive" }) },
     );
 
@@ -45,13 +48,21 @@ function EventForm({ event }: { event: Event }) {
           data-testid="input-rulebook-url" />
         <p className="text-xs text-muted-foreground">Optional Google Drive or Google Docs link. Shown to invited viewers; clear this field to remove it.</p>
       </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="seatLimit">Viewer seat limit</Label>
+        <Input id="seatLimit" type="number" min={1} max={500} step={1} value={seatLimit}
+          onChange={(e) => setSeatLimit(e.target.value)} className="w-36"
+          data-testid="input-seat-limit" />
+        <p className="text-xs text-muted-foreground">Maximum number of viewers who can be on the access list (1–500). Changing this does not remove existing viewers.</p>
+      </div>
       <p className="text-sm text-muted-foreground">Viewers can watch and replay whenever their access is active. Revoke access from the Viewers page.</p>
       <p className="rounded-md border border-border p-3 text-xs text-muted-foreground">Each guest sees their own viewer ID on the video. This is always on.</p>
       <div className="flex items-center gap-3">
         <Button onClick={save} disabled={!!bad || update.isPending} data-testid="button-save-event">
           <Save className="mr-1.5 h-4 w-4" />{update.isPending ? "Saving" : "Save event"}
         </Button>
-        {bad && <span className="text-xs text-destructive">Title required.</span>}
+        {!title.trim() && <span className="text-xs text-destructive">Title required.</span>}
+        {title.trim() && badSeats && <span className="text-xs text-destructive">Seat limit must be a whole number from 1 to 500.</span>}
       </div>
     </div>
   );
@@ -70,7 +81,7 @@ export default function AdminOverview() {
   const signedInCount = activeSessions.filter((s) => s.state === "signed_in").length;
   const stats = [
     { k: "In session now", v: activeSessions.length, s: activeSessions.length > 0 ? `${watchingCount} watching · ${signedInCount} signed in` : "no active sessions" },
-    { k: "Access granted", v: activeViewers, s: `${viewers.length} on list · ${pendingCount} pending` },
+    { k: "Access granted", v: activeViewers, s: `${viewers.length}/${event.seatLimit ?? 20} seats · ${pendingCount} pending` },
     { k: "Registered", v: registeredUsers.length, s: pendingCount > 0 ? `${pendingCount} awaiting approval` : "all reviewed" },
     { k: "Shared video", v: event.videoId ? event.videoStatus : "none", s: `${provider.videoCount}/${trialCopyLimit} provider slots` },
   ];

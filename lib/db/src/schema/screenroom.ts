@@ -10,6 +10,7 @@ export const screeningEvents = pgTable("screening_events", {
   endsAt: timestamp("ends_at", { withTimezone: true }),
   status: text("status").notNull().default("draft"),
   visibleWatermark: boolean("visible_watermark").notNull().default(true),
+  seatLimit: integer("seat_limit").notNull().default(20),
   videoId: text("video_id"),
   videoStatus: text("video_status").notNull().default("not_uploaded"),
 });

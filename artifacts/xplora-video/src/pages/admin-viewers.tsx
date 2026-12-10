@@ -4,11 +4,13 @@ import {
   useUpdateScreenroomViewer,
   useDeleteScreenroomViewer,
   useApproveScreenroomRegistration,
+  useUpdateScreenroomEvent,
+  type Event,
   type Viewer,
   type RegisteredUser,
   type ActiveSession,
 } from "@workspace/api-client-react";
-import { Plus, Link2, Trash2, Check, UserCheck, Radio, RefreshCw, Search, AlertTriangle } from "lucide-react";
+import { Plus, Link2, Trash2, Check, UserCheck, Radio, RefreshCw, Search, AlertTriangle, SlidersHorizontal } from "lucide-react";
 import { PageHead } from "@/components/admin-shell";
 import { Panel, Pill, Empty, ErrorState } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -22,7 +24,70 @@ import { useToast } from "@/hooks/use-toast";
 import { useDashboard, useRefreshDashboard } from "@/lib/use-dashboard";
 import { ago, basePath, errMsg, stamp } from "@/lib/screen";
 
-const MAX_VIEWERS = 10;
+const DEFAULT_SEAT_LIMIT = 20;
+
+function EditSeatLimit({ event, open, onOpenChange }: { event: Event; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const [value, setValue] = useState(String(event.seatLimit ?? DEFAULT_SEAT_LIMIT));
+  const update = useUpdateScreenroomEvent();
+  const refresh = useRefreshDashboard();
+  const { toast } = useToast();
+  const parsed = Number(value);
+  const valid = Number.isInteger(parsed) && parsed >= 1 && parsed <= 500;
+  const submit = () =>
+    update.mutate(
+      {
+        data: {
+          title: event.title,
+          description: event.description,
+          rulebookUrl: event.rulebookUrl ?? "",
+          seatLimit: parsed,
+          startsAt: null,
+          endsAt: null,
+          status: "open",
+          visibleWatermark: true,
+        },
+      },
+      {
+        onSuccess: (updated) => {
+          refresh();
+          toast({ title: `Seat limit updated to ${updated.seatLimit}` });
+          onOpenChange(false);
+        },
+        onError: (e) => toast({ title: "Could not update seat limit", description: errMsg(e), variant: "destructive" }),
+      },
+    );
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => { if (next) setValue(String(event.seatLimit ?? DEFAULT_SEAT_LIMIT)); onOpenChange(next); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Edit seat limit</DialogTitle>
+          <DialogDescription>Set how many viewers can be on the access list at once (1–500). Existing viewers are never removed when lowering the limit.</DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (valid) submit(); }}>
+          <div className="space-y-1.5">
+            <Label htmlFor="viewer-seat-limit">Maximum seats</Label>
+            <Input
+              id="viewer-seat-limit"
+              type="number"
+              min={1}
+              max={500}
+              step={1}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              data-testid="input-dialog-seat-limit"
+            />
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={!valid || update.isPending} data-testid="button-save-seat-limit">
+              {update.isPending ? "Saving" : "Save limit"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function SessionPill({ state, count }: { state?: "watching" | "signed_in" | "offline"; count?: number }) {
   if (state === "watching") {
@@ -147,6 +212,7 @@ type DirectoryFilter = "all" | "pending" | "approved" | "paused" | "in_session";
 export default function AdminViewers() {
   const { data, isLoading, isFetching, error, refetch } = useDashboard();
   const [adding, setAdding] = useState(false);
+  const [editingSeats, setEditingSeats] = useState(false);
   const [target, setTarget] = useState<Viewer | null>(null);
   const [copied, setCopied] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -162,7 +228,8 @@ export default function AdminViewers() {
   const registeredUsers = data?.registeredUsers ?? [];
   const activeSessions = data?.activeSessions ?? [];
   const directoryWarning = data?.directoryWarning ?? null;
-  const full = viewers.length >= MAX_VIEWERS;
+  const seatLimit = data?.event.seatLimit ?? DEFAULT_SEAT_LIMIT;
+  const full = viewers.length >= seatLimit;
 
   const pendingUsers = useMemo(
     () => registeredUsers.filter((u) => u.accessStatus === "pending"),
@@ -342,12 +409,22 @@ export default function AdminViewers() {
               </table>
             </div>
             {full && (
-              <p className="mt-4 text-xs text-destructive">All {MAX_VIEWERS} viewer seats are filled. Remove an existing guest before approving another account.</p>
+              <p className="mt-4 text-xs text-destructive">All {seatLimit} viewer seats are filled. Increase the seat limit or remove an existing guest before approving another account.</p>
             )}
           </Panel>
         )}
 
-        <Panel kicker={`${viewers.filter((v) => v.active).length} active · ${viewers.length} of ${MAX_VIEWERS} seats`} title="Who has access">
+        <Panel
+          kicker={`${viewers.filter((v) => v.active).length} active · ${viewers.length} of ${seatLimit} seats`}
+          title="Who has access"
+          action={
+            data?.event ? (
+              <Button variant="outline" size="sm" onClick={() => setEditingSeats(true)} data-testid="button-edit-seat-limit">
+                <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />Seat limit: {seatLimit}
+              </Button>
+            ) : undefined
+          }
+        >
           {isLoading ? (
             <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12" />)}</div>
           ) : viewers.length === 0 ? (
@@ -492,6 +569,7 @@ export default function AdminViewers() {
       </div>
 
       <AddViewer open={adding} onOpenChange={setAdding} />
+      {data?.event && <EditSeatLimit event={data.event} open={editingSeats} onOpenChange={setEditingSeats} />}
       <AlertDialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

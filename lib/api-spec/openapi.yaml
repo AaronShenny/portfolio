@@ -419,6 +419,10 @@ components:
             - closed
         visibleWatermark:
           type: boolean
+        seatLimit:
+          type: integer
+          minimum: 1
+          maximum: 500
     Event:
       allOf:
         - $ref: '#/components/schemas/EventInput'
@@ -428,11 +432,16 @@ components:
             - videoId
             - videoStatus
             - rulebookUrl
+            - seatLimit
           properties:
             id:
               type: string
             rulebookUrl:
               type: string
+            seatLimit:
+              type: integer
+              minimum: 1
+              maximum: 500
             videoId:
               type:
                 - string

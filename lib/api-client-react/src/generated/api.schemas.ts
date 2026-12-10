@@ -94,11 +94,21 @@ export interface EventInput {
   endsAt: string | null;
   status: EventInputStatus;
   visibleWatermark: boolean;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  seatLimit?: number;
 }
 
 export type Event = EventInput & ({
   id: string;
   rulebookUrl: string;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  seatLimit: number;
   /** @nullable */
   videoId: string | null;
   videoStatus: string;

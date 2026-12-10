@@ -23,4 +23,9 @@ export interface EventInput {
   endsAt: Date | null;
   status: EventInputStatus;
   visibleWatermark: boolean;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  seatLimit?: number;
 }

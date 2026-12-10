@@ -2,15 +2,30 @@ import { db, pool, screeningActivity, screeningEvents, screeningJobs, screeningL
 import { desc, eq, gt } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
+let schemaEnsured: Promise<void> | null = null;
+function ensureEventSchema() {
+  if (!schemaEnsured) {
+    schemaEnsured = pool
+      .query("ALTER TABLE screening_events ADD COLUMN IF NOT EXISTS seat_limit integer NOT NULL DEFAULT 20")
+      .then(() => undefined)
+      .catch((err) => {
+        schemaEnsured = null;
+        throw err;
+      });
+  }
+  return schemaEnsured;
+}
+
 export async function audit(message: string) {
   await db.insert(screeningActivity).values({ id: randomUUID(), message });
 }
 export async function getEvent() {
+  await ensureEventSchema();
   let [event] = await db.select().from(screeningEvents).where(eq(screeningEvents.id, "event"));
   if (!event) {
     await db.insert(screeningEvents).values({
       id: "event", title: "Private screening", description: "An invitation-only viewing event.",
-      status: "draft", visibleWatermark: true,
+      status: "draft", visibleWatermark: true, seatLimit: 20,
     }).onConflictDoNothing();
     [event] = await db.select().from(screeningEvents).where(eq(screeningEvents.id, "event"));
   }

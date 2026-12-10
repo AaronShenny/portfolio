@@ -10,6 +10,11 @@ import type { EventInput } from './eventInput';
 export type Event = EventInput & ({
   id: string;
   rulebookUrl: string;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  seatLimit: number;
   /** @nullable */
   videoId: string | null;
   videoStatus: string;

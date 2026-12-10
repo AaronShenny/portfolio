@@ -12,7 +12,7 @@ import {
   ApproveScreenroomRegistrationParams, ApproveScreenroomRegistrationResponse,
 } from "@workspace/api-zod";
 import { identityOf, screenroomAdmin } from "../middlewares/screenroom-auth";
-import { audit, dashboardData } from "../lib/screenroom-store";
+import { audit, dashboardData, getEvent } from "../lib/screenroom-store";
 import {
   buildAdminDirectory,
   extractClerkUserProfile,
@@ -58,20 +58,29 @@ router.patch("/event", async (req, res): Promise<void> => {
   } catch (err) {
     res.status(400).json({ error: (err as Error).message }); return;
   }
+  await getEvent();
   // Legacy scheduling fields remain in the contract for compatibility, not authorization.
   const [event] = await db.update(screeningEvents).set({
     title: input.title, description: input.description, visibleWatermark: true,
     ...(rulebookUrl === undefined ? {} : { rulebookUrl }),
+    ...(input.seatLimit === undefined ? {} : { seatLimit: input.seatLimit }),
     startsAt: null, endsAt: null, status: "open",
   }).where(eq(screeningEvents.id, "event")).returning();
   if (!event) { res.status(409).json({ error: "The video changed while saving. Refresh and try again." }); return; }
-  await audit("Video settings updated. Active viewer permissions control access; no viewing schedule is enforced.");
+  await audit(`Video settings updated (seat limit: ${event.seatLimit}). Active viewer permissions control access; no viewing schedule is enforced.`);
   res.json(UpdateScreenroomEventResponse.parse(normalized(event)));
 });
 router.post("/viewers", async (req, res): Promise<void> => {
   const input = CreateScreenroomViewerBody.parse(req.body);
-  const viewers = await db.select({ id: screeningViewers.id }).from(screeningViewers);
-  if (viewers.length >= 10) { res.status(409).json({ error: "This event is limited to ten viewer records." }); return; }
+  const [event, viewers] = await Promise.all([
+    getEvent(),
+    db.select({ id: screeningViewers.id }).from(screeningViewers),
+  ]);
+  const seatLimit = event.seatLimit ?? 20;
+  if (viewers.length >= seatLimit) {
+    res.status(409).json({ error: `This event is limited to ${seatLimit} viewer seats. Increase the seat limit in admin settings to add more.` });
+    return;
+  }
   try {
     const viewer = await db.transaction(async (tx) => {
       const [record] = await tx.insert(screeningViewers).values({
@@ -114,9 +123,14 @@ router.post("/registrations/:userId/approve", async (req, res): Promise<void> =>
     res.json(ApproveScreenroomRegistrationResponse.parse(normalized(restored)));
     return;
   }
-  const viewers = await db.select({ id: screeningViewers.id }).from(screeningViewers);
-  if (viewers.length >= 10) {
-    res.status(409).json({ error: "This event is limited to ten viewer records." }); return;
+  const [event, viewers] = await Promise.all([
+    getEvent(),
+    db.select({ id: screeningViewers.id }).from(screeningViewers),
+  ]);
+  const seatLimit = event.seatLimit ?? 20;
+  if (viewers.length >= seatLimit) {
+    res.status(409).json({ error: `This event is limited to ${seatLimit} viewer seats. Increase the seat limit in admin settings to add more.` });
+    return;
   }
   try {
     const viewer = await db.transaction(async (tx) => {
