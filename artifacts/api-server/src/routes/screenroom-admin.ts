@@ -8,6 +8,7 @@ import {
   CreateScreenroomViewerBody, CreateScreenroomViewerResponse, UpdateScreenroomViewerBody,
   UpdateScreenroomViewerResponse, RequestScreenroomUploadBody, RequestScreenroomUploadResponse,
   CheckScreenroomProviderResponse,
+  UpdateScreenroomProviderSecretBody, UpdateScreenroomProviderSecretResponse,
   UpdateScreenroomViewerParams, DeleteScreenroomViewerParams,
   ApproveScreenroomRegistrationParams, ApproveScreenroomRegistrationResponse,
 } from "@workspace/api-zod";
@@ -20,7 +21,8 @@ import {
   getRecentPresenceMap,
   invalidateClerkDirectoryCache,
 } from "../lib/screenroom-directory";
-import { providerStatus, refreshProvider } from "../lib/vdocipher";
+import { encryptProviderSecret } from "../lib/screenroom-secrets";
+import { getProviderStatusSnapshot, invalidateProviderSecretCache, refreshProvider } from "../lib/vdocipher";
 import { storage, removeUpload } from "../lib/screenroom-media";
 import { normalizeRulebookUrl } from "../lib/screenroom-content";
 
@@ -29,7 +31,11 @@ router.use(["/admin", "/event", "/viewers", "/registrations", "/provider", "/upl
 const normalized = (value: unknown) => JSON.parse(JSON.stringify(value));
 router.get("/admin", async (req, res): Promise<void> => {
   const forceRefresh = req.query.refresh === "1";
-  const [data, directory] = await Promise.all([dashboardData(), fetchClerkDirectory(forceRefresh)]);
+  const [data, directory, provider] = await Promise.all([
+    dashboardData(),
+    fetchClerkDirectory(forceRefresh),
+    getProviderStatusSnapshot(),
+  ]);
   const { viewers, registeredUsers, activeSessions } = buildAdminDirectory({
     clerkUsers: directory.users,
     viewers: data.viewers,
@@ -37,15 +43,16 @@ router.get("/admin", async (req, res): Promise<void> => {
     recentPresence: getRecentPresenceMap(),
     adminEmail: process.env.SCREENROOM_ADMIN_EMAIL,
   });
+  const { providerSecretEncrypted: _omitSecret, ...safeEvent } = data.event;
   res.json(GetScreenroomAdminResponse.parse(normalized({
-    event: data.event,
+    event: safeEvent,
     viewers,
     registeredUsers,
     activeSessions,
     directoryWarning: directory.warning,
     activity: data.activity,
     jobs: data.jobs,
-    provider: providerStatus,
+    provider,
     trialCopyLimit: 4,
     watermarkStatus: "One shared DRM video with a different visible name and viewer ID for each authorized viewer. Hidden watermarking is not used.",
   })));
@@ -182,6 +189,22 @@ router.delete("/viewers/:id", async (req, res): Promise<void> => {
 });
 router.post("/provider", async (_req, res): Promise<void> => {
   res.json(CheckScreenroomProviderResponse.parse(await refreshProvider(true)));
+});
+router.put("/provider/secret", async (req, res): Promise<void> => {
+  const input = UpdateScreenroomProviderSecretBody.parse(req.body);
+  await getEvent();
+  const trimmed = input.apiSecret?.trim() || "";
+  if (trimmed) {
+    const encrypted = encryptProviderSecret(trimmed);
+    await db.update(screeningEvents).set({ providerSecretEncrypted: encrypted }).where(eq(screeningEvents.id, "event"));
+    await audit("Updated custom VdoCipher API key from admin settings.");
+  } else {
+    await db.update(screeningEvents).set({ providerSecretEncrypted: null }).where(eq(screeningEvents.id, "event"));
+    await audit("Cleared custom VdoCipher API key; reverted to workspace environment secret.");
+  }
+  invalidateProviderSecretCache();
+  const status = await refreshProvider(true, true);
+  res.json(UpdateScreenroomProviderSecretResponse.parse(status));
 });
 router.post("/uploads", async (req, res): Promise<void> => {
   const input = RequestScreenroomUploadBody.parse(req.body);

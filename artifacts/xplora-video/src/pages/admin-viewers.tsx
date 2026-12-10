@@ -23,6 +23,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { useDashboard, useRefreshDashboard } from "@/lib/use-dashboard";
 import { ago, basePath, errMsg, stamp } from "@/lib/screen";
+import { cn } from "@/lib/utils";
 
 const DEFAULT_SEAT_LIMIT = 20;
 
@@ -132,7 +133,7 @@ function AddViewer({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Add a guest</DialogTitle>
-          <DialogDescription>Pre-approve an email before they register, or approve registered users directly from the list below. Nothing is emailed automatically.</DialogDescription>
+          <DialogDescription>Pre-approve an email before they register, or approve registered users directly from Pending approval. Nothing is emailed automatically.</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (valid) submit(); }}>
           <div className="space-y-1.5"><Label htmlFor="vn">Name</Label><Input id="vn" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="input-viewer-name" /></div>
@@ -207,10 +208,12 @@ function ApproveButton({
   );
 }
 
+type SectionTab = "access" | "pending" | "sessions" | "registered";
 type DirectoryFilter = "all" | "pending" | "approved" | "paused" | "in_session";
 
 export default function AdminViewers() {
   const { data, isLoading, isFetching, error, refetch } = useDashboard();
+  const [section, setSection] = useState<SectionTab>("access");
   const [adding, setAdding] = useState(false);
   const [editingSeats, setEditingSeats] = useState(false);
   const [target, setTarget] = useState<Viewer | null>(null);
@@ -236,6 +239,7 @@ export default function AdminViewers() {
     [registeredUsers],
   );
 
+  const activeViewers = viewers.filter((v) => v.active).length;
   const watchingCount = activeSessions.filter((s) => s.state === "watching").length;
   const signedInCount = activeSessions.filter((s) => s.state === "signed_in").length;
 
@@ -275,36 +279,200 @@ export default function AdminViewers() {
       <PageHead
         kicker="Access & sessions"
         title="Viewers"
-        sub="See who is in session right now, approve newly registered accounts, and manage who has access to the video."
+        sub="Manage access, approve newly registered accounts, and see live sessions."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              title={`Copy lobby link: ${link}`}
+              data-testid="button-copy-link"
+              onClick={() => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); })}
+            >
+              {copied ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Link2 className="mr-1.5 h-3.5 w-3.5" />}
+              {copied ? "Copied link" : "Lobby link"}
+            </Button>
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} data-testid="button-refresh-viewers">
               <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />Refresh
             </Button>
-            <Button onClick={() => setAdding(true)} disabled={full || isLoading} data-testid="button-add-viewer">
+            <Button size="sm" onClick={() => setAdding(true)} disabled={full || isLoading} data-testid="button-add-viewer">
               <Plus className="mr-1 h-4 w-4" />Add guest
             </Button>
           </div>
         }
       />
 
-      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-card-border bg-card px-5 py-3">
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Lobby link</span>
-        <code className="min-w-0 flex-1 truncate font-mono text-sm" data-testid="text-lobby-link">{link}</code>
-        <Button variant="outline" size="sm" data-testid="button-copy-link" onClick={() => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); })}>
-          {copied ? <Check className="mr-1 h-3.5 w-3.5" /> : <Link2 className="mr-1 h-3.5 w-3.5" />}{copied ? "Copied" : "Copy link"}
-        </Button>
-        <span className="w-full text-xs text-muted-foreground">Share this link with guests. Anyone who registers will appear below for approval.</span>
-      </div>
-
       {directoryWarning && (
-        <div className="mb-6 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" data-testid="banner-directory-warning">
+        <div className="mb-5 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" data-testid="banner-directory-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{directoryWarning}</span>
         </div>
       )}
 
-      <div className="space-y-6">
+      <div className="mb-6 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-card-border bg-border sm:grid-cols-3">
+        <button
+          type="button"
+          onClick={() => setSection("access")}
+          className={cn("bg-card p-4 text-left transition-colors hover:bg-muted/40", section === "access" && "ring-1 ring-inset ring-primary/40")}
+          data-testid="summary-access"
+        >
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Who has access</p>
+          <p className="mt-1 font-display text-3xl">{activeViewers}</p>
+          <p className="text-xs text-muted-foreground">{viewers.length} of {seatLimit} seats used</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection("pending")}
+          className={cn("bg-card p-4 text-left transition-colors hover:bg-muted/40", section === "pending" && "ring-1 ring-inset ring-primary/40")}
+          data-testid="summary-pending"
+        >
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Pending approval</p>
+          <p className="mt-1 font-display text-3xl">{pendingUsers.length}</p>
+          <p className="text-xs text-muted-foreground">{pendingUsers.length > 0 ? "awaiting review" : "all reviewed"}</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection("sessions")}
+          className={cn("bg-card p-4 text-left transition-colors hover:bg-muted/40", section === "sessions" && "ring-1 ring-inset ring-primary/40")}
+          data-testid="summary-sessions"
+        >
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">In session now</p>
+          <p className="mt-1 font-display text-3xl">{activeSessions.length}</p>
+          <p className="text-xs text-muted-foreground">{watchingCount} watching &middot; {signedInCount} signed in</p>
+        </button>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-muted/40 p-1" role="tablist" aria-label="Viewer sections">
+          {(
+            [
+              ["access", `Has access (${viewers.length})`],
+              ["pending", `Pending (${pendingUsers.length})`],
+              ["sessions", `In session (${activeSessions.length})`],
+              ["registered", `All registered (${registeredUsers.length})`],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={section === key}
+              onClick={() => setSection(key)}
+              data-testid={`tab-section-${key}`}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                section === key
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {data?.event && (
+          <Button variant="outline" size="sm" onClick={() => setEditingSeats(true)} data-testid="button-edit-seat-limit">
+            <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />Seat limit: {seatLimit}
+          </Button>
+        )}
+      </div>
+
+      {section === "access" && (
+        <Panel kicker={`${activeViewers} active · ${viewers.length} of ${seatLimit} seats`} title="Who has access">
+          {isLoading ? (
+            <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12" />)}</div>
+          ) : viewers.length === 0 ? (
+            <Empty
+              title="No approved viewers yet."
+              body="Approve a newly registered user from Pending, or add a guest by name and email in advance."
+              action={<Button onClick={() => setAdding(true)} data-testid="button-add-first-viewer">Add guest</Button>}
+            />
+          ) : (
+            <div className="-m-5 overflow-x-auto">
+              <table className="w-full min-w-[660px] text-left text-sm" data-testid="table-viewers">
+                <thead>
+                  <tr className="border-b border-border font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    <th className="py-2.5 pl-5 pr-3 font-normal">Guest</th>
+                    <th className="px-3 font-normal">Session</th>
+                    <th className="px-3 font-normal">Viewer ID</th>
+                    <th className="px-3 font-normal">Authorizations</th>
+                    <th className="px-3 font-normal">Access</th>
+                    <th className="pr-5" />
+                  </tr>
+                </thead>
+                <tbody>{viewers.map((v) => <ViewerRow key={v.id} v={v} onDelete={() => setTarget(v)} />)}</tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {section === "pending" && (
+        <Panel
+          kicker={`${pendingUsers.length} awaiting review`}
+          title="Pending approval"
+          action={<Pill tone={pendingUsers.length > 0 ? "brass" : "muted"} testId="pill-pending-count">{pendingUsers.length} pending</Pill>}
+        >
+          {isLoading ? (
+            <div className="space-y-2">{[0, 1].map((i) => <Skeleton key={i} className="h-12" />)}</div>
+          ) : pendingUsers.length === 0 ? (
+            <Empty
+              title="No one waiting for approval."
+              body="Share the lobby link with guests. Anyone who registers will appear here for one-click approval."
+            />
+          ) : (
+            <>
+              <div className="-m-5 overflow-x-auto">
+                <table className="w-full min-w-[600px] text-left text-sm" data-testid="table-pending-approvals">
+                  <thead>
+                    <tr className="border-b border-border font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                      <th className="py-2.5 pl-5 pr-3 font-normal">Registered user</th>
+                      <th className="px-3 font-normal">Email status</th>
+                      <th className="px-3 font-normal">Session</th>
+                      <th className="px-3 font-normal">Registered</th>
+                      <th className="pr-5 text-right font-normal">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingUsers.map((u) => (
+                      <tr key={u.userId} className="border-b border-border/70 last:border-0 hover:bg-muted/40" data-testid={`row-pending-${u.userId}`}>
+                        <td className="py-3 pl-5 pr-3">
+                          <p className="font-medium">{u.name}</p>
+                          <p className="text-xs text-muted-foreground">{u.email || "No email"}</p>
+                        </td>
+                        <td className="px-3">
+                          {u.emailVerified ? <Pill tone="muted">Verified</Pill> : <Pill tone="danger">Unverified</Pill>}
+                        </td>
+                        <td className="px-3">
+                          <SessionPill state={u.sessionState} count={u.activeSessionCount} />
+                        </td>
+                        <td className="px-3 text-xs text-muted-foreground" title={stamp(u.registeredAt)}>
+                          {ago(u.registeredAt)}
+                        </td>
+                        <td className="pr-5 text-right">
+                          <ApproveButton
+                            userId={u.userId}
+                            name={u.name}
+                            disabled={full || !u.email}
+                            approvingId={approvingId}
+                            onApprove={handleApprove}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {full && (
+                <p className="mt-4 text-xs text-destructive">All {seatLimit} viewer seats are filled. Increase the seat limit or remove an existing guest before approving another account.</p>
+              )}
+            </>
+          )}
+        </Panel>
+      )}
+
+      {section === "sessions" && (
         <Panel
           kicker={isLoading ? "Checking" : `${watchingCount} watching · ${signedInCount} signed in`}
           title="In session right now"
@@ -360,113 +528,22 @@ export default function AdminViewers() {
             </div>
           )}
         </Panel>
+      )}
 
-        {pendingUsers.length > 0 && (
-          <Panel
-            kicker={`${pendingUsers.length} awaiting review`}
-            title="Pending approval"
-            action={<Pill tone="brass" testId="pill-pending-count">{pendingUsers.length} pending</Pill>}
-          >
-            <div className="-m-5 overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left text-sm" data-testid="table-pending-approvals">
-                <thead>
-                  <tr className="border-b border-border font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    <th className="py-2.5 pl-5 pr-3 font-normal">Registered user</th>
-                    <th className="px-3 font-normal">Email status</th>
-                    <th className="px-3 font-normal">Session</th>
-                    <th className="px-3 font-normal">Registered</th>
-                    <th className="pr-5 text-right font-normal">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingUsers.map((u) => (
-                    <tr key={u.userId} className="border-b border-border/70 last:border-0 hover:bg-muted/40" data-testid={`row-pending-${u.userId}`}>
-                      <td className="py-3 pl-5 pr-3">
-                        <p className="font-medium">{u.name}</p>
-                        <p className="text-xs text-muted-foreground">{u.email || "No email"}</p>
-                      </td>
-                      <td className="px-3">
-                        {u.emailVerified ? <Pill tone="muted">Verified</Pill> : <Pill tone="danger">Unverified</Pill>}
-                      </td>
-                      <td className="px-3">
-                        <SessionPill state={u.sessionState} count={u.activeSessionCount} />
-                      </td>
-                      <td className="px-3 text-xs text-muted-foreground" title={stamp(u.registeredAt)}>
-                        {ago(u.registeredAt)}
-                      </td>
-                      <td className="pr-5 text-right">
-                        <ApproveButton
-                          userId={u.userId}
-                          name={u.name}
-                          disabled={full || !u.email}
-                          approvingId={approvingId}
-                          onApprove={handleApprove}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {full && (
-              <p className="mt-4 text-xs text-destructive">All {seatLimit} viewer seats are filled. Increase the seat limit or remove an existing guest before approving another account.</p>
-            )}
-          </Panel>
-        )}
-
-        <Panel
-          kicker={`${viewers.filter((v) => v.active).length} active · ${viewers.length} of ${seatLimit} seats`}
-          title="Who has access"
-          action={
-            data?.event ? (
-              <Button variant="outline" size="sm" onClick={() => setEditingSeats(true)} data-testid="button-edit-seat-limit">
-                <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />Seat limit: {seatLimit}
-              </Button>
-            ) : undefined
-          }
-        >
-          {isLoading ? (
-            <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12" />)}</div>
-          ) : viewers.length === 0 ? (
-            <Empty
-              title="No approved viewers yet."
-              body="Approve a newly registered user above, or add a guest by name and email in advance."
-              action={<Button onClick={() => setAdding(true)} data-testid="button-add-first-viewer">Add guest</Button>}
-            />
-          ) : (
-            <div className="-m-5 overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-sm" data-testid="table-viewers">
-                <thead>
-                  <tr className="border-b border-border font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    <th className="py-2.5 pl-5 pr-3 font-normal">Guest</th>
-                    <th className="px-3 font-normal">Session</th>
-                    <th className="px-3 font-normal">Viewer ID</th>
-                    <th className="px-3 font-normal">Authorizations</th>
-                    <th className="px-3 font-normal">Access</th>
-                    <th className="pr-5" />
-                  </tr>
-                </thead>
-                <tbody>{viewers.map((v) => <ViewerRow key={v.id} v={v} onDelete={() => setTarget(v)} />)}</tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-
+      {section === "registered" && (
         <Panel
           kicker={`${registeredUsers.length} accounts`}
           title="All registered users"
           action={
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-48">
-                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  className="h-8 pl-8 text-xs"
-                  placeholder="Search name or email"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  data-testid="input-search-registered"
-                />
-              </div>
+            <div className="relative w-48">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                className="h-8 pl-8 text-xs"
+                placeholder="Search name or email"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                data-testid="input-search-registered"
+              />
             </div>
           }
         >
@@ -487,11 +564,12 @@ export default function AdminViewers() {
                 aria-selected={filter === key}
                 onClick={() => setFilter(key)}
                 data-testid={`tab-registered-${key}`}
-                className={`rounded-full border px-3 py-1 font-mono text-[10.5px] uppercase tracking-wider transition-colors ${
+                className={cn(
+                  "rounded-full border px-3 py-1 font-mono text-[10.5px] uppercase tracking-wider transition-colors",
                   filter === key
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-background text-muted-foreground hover:bg-muted"
-                }`}
+                    : "border-border bg-background text-muted-foreground hover:bg-muted",
+                )}
               >
                 {label}
               </button>
@@ -506,7 +584,7 @@ export default function AdminViewers() {
             </p>
           ) : (
             <div className="-mx-5 -mb-5 overflow-x-auto border-t border-border/70">
-              <table className="w-full min-w-[680px] text-left text-sm" data-testid="table-registered-users">
+              <table className="w-full min-w-[660px] text-left text-sm" data-testid="table-registered-users">
                 <thead>
                   <tr className="border-b border-border font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                     <th className="py-2.5 pl-5 pr-3 font-normal">Account</th>
@@ -566,7 +644,7 @@ export default function AdminViewers() {
             </div>
           )}
         </Panel>
-      </div>
+      )}
 
       <AddViewer open={adding} onOpenChange={setAdding} />
       {data?.event && <EditSeatLimit event={data.event} open={editingSeats} onOpenChange={setEditingSeats} />}

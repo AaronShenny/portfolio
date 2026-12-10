@@ -2,14 +2,48 @@ import { z } from "zod";
 import { db, screeningEvents, screeningViewers } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { openAsBlob } from "node:fs";
+import { decryptProviderSecret } from "./screenroom-secrets";
+import { getEvent } from "./screenroom-store";
 
 const apiRoot = "https://dev.vdocipher.com/api";
+export type ProviderSecretSource = "custom" | "environment" | "none";
+
 export class ProviderError extends Error {
   override name = "ProviderError";
   constructor(public status: number, message: string) { super(message); }
 }
+
+let cachedSecret: { value: string | null; source: ProviderSecretSource; fetchedAt: number } | null = null;
+
+export function invalidateProviderSecretCache() {
+  cachedSecret = null;
+  checkedAt = 0;
+}
+
+export async function resolveVdoCipherSecret(): Promise<{ value: string | null; source: ProviderSecretSource }> {
+  if (cachedSecret && Date.now() - cachedSecret.fetchedAt < 15_000) {
+    return { value: cachedSecret.value, source: cachedSecret.source };
+  }
+  try {
+    const event = await getEvent();
+    if (event.providerSecretEncrypted) {
+      const decrypted = decryptProviderSecret(event.providerSecretEncrypted).trim();
+      if (decrypted) {
+        cachedSecret = { value: decrypted, source: "custom", fetchedAt: Date.now() };
+        return { value: decrypted, source: "custom" };
+      }
+    }
+  } catch {
+    // Fall back to environment secret if decryption fails or DB is not ready.
+  }
+  const envSecret = process.env.VDOCIPHER_API_SECRET?.trim() || null;
+  const source: ProviderSecretSource = envSecret ? "environment" : "none";
+  cachedSecret = { value: envSecret, source, fetchedAt: Date.now() };
+  return { value: envSecret, source };
+}
+
 export async function vdoRequest(path: string, method = "GET", body?: unknown) {
-  const secret = process.env.VDOCIPHER_API_SECRET;
+  const { value: secret } = await resolveVdoCipherSecret();
   if (!secret) throw new ProviderError(503, "VdoCipher is not configured.");
   const response = await fetch(`${apiRoot}${path}`, {
     method,
@@ -27,14 +61,35 @@ export async function vdoRequest(path: string, method = "GET", body?: unknown) {
   return response.json() as Promise<unknown>;
 }
 const listingSchema = z.object({ count: z.number().int().nonnegative(), rows: z.array(z.object({ id: z.string(), status: z.string() })) });
-export let providerStatus = {
-  configured: !!process.env.VDOCIPHER_API_SECRET, connected: false, videoCount: 0,
+export let providerStatus: {
+  configured: boolean;
+  connected: boolean;
+  videoCount: number;
+  message: string;
+  secretSource: ProviderSecretSource;
+} = {
+  configured: !!process.env.VDOCIPHER_API_SECRET,
+  connected: false,
+  videoCount: 0,
   message: "Connection has not been checked. The published free trial allows four videos and excludes FairPlay DRM.",
+  secretSource: process.env.VDOCIPHER_API_SECRET ? "environment" : "none",
 };
+
+export async function getProviderStatusSnapshot() {
+  const { value, source } = await resolveVdoCipherSecret();
+  providerStatus = { ...providerStatus, configured: !!value, secretSource: source };
+  return providerStatus;
+}
+
 let checkedAt = 0;
-export async function refreshProvider(force = false) {
-  if (!force && checkedAt && Date.now() - checkedAt < 20 * 60 * 1000) return providerStatus;
-  if (force && Date.now() - checkedAt < 30000) return providerStatus;
+export async function refreshProvider(force = false, bypassThrottle = false) {
+  const { value, source } = await resolveVdoCipherSecret();
+  if (!bypassThrottle && !force && checkedAt && Date.now() - checkedAt < 20 * 60 * 1000) {
+    return { ...providerStatus, configured: !!value, secretSource: source };
+  }
+  if (!bypassThrottle && force && checkedAt && Date.now() - checkedAt < 30000) {
+    return { ...providerStatus, configured: !!value, secretSource: source };
+  }
   checkedAt = Date.now();
   try {
     const data = listingSchema.parse(await vdoRequest("/videos?limit=40&page=1"));
@@ -46,10 +101,21 @@ export async function refreshProvider(force = false) {
     if (event?.videoId && data.count <= data.rows.length && !data.rows.some((v) => v.id === event.videoId)) {
       await db.update(screeningEvents).set({ videoStatus: "unavailable" }).where(eq(screeningEvents.videoId, event.videoId));
     }
-    providerStatus = { configured: true, connected: true, videoCount: data.count, message: `Connected to VdoCipher. ${data.count} video(s) in the account. Trial limit: four total; FairPlay is excluded from the published trial.` };
+    providerStatus = {
+      configured: true,
+      connected: true,
+      videoCount: data.count,
+      secretSource: source,
+      message: `Connected to VdoCipher. ${data.count} video(s) in the account. Trial limit: four total; FairPlay is excluded from the published trial.`,
+    };
   } catch (err) {
-    providerStatus = { ...providerStatus, configured: !!process.env.VDOCIPHER_API_SECRET, connected: false,
-      message: err instanceof ProviderError ? err.message : "Connection check failed. Retry later or check your provider dashboard." };
+    providerStatus = {
+      ...providerStatus,
+      configured: !!value,
+      connected: false,
+      secretSource: source,
+      message: err instanceof ProviderError ? err.message : "Connection check failed. Retry later or check your provider dashboard.",
+    };
   }
   return providerStatus;
 }

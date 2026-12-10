@@ -6,7 +6,11 @@ let schemaEnsured: Promise<void> | null = null;
 function ensureEventSchema() {
   if (!schemaEnsured) {
     schemaEnsured = pool
-      .query("ALTER TABLE screening_events ADD COLUMN IF NOT EXISTS seat_limit integer NOT NULL DEFAULT 20")
+      .query(
+        `ALTER TABLE screening_events
+          ADD COLUMN IF NOT EXISTS seat_limit integer NOT NULL DEFAULT 20,
+          ADD COLUMN IF NOT EXISTS provider_secret_encrypted text`,
+      )
       .then(() => undefined)
       .catch((err) => {
         schemaEnsured = null;
