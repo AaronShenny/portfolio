@@ -6,6 +6,7 @@ import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
 import screenroom from "./routes/screenroom";
 import { logger } from "./lib/logger";
+import { buildAllowedOrigins, isOriginAllowed } from "./lib/cors";
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
@@ -13,6 +14,9 @@ import {
 } from "./middlewares/clerkProxyMiddleware";
 
 const app: Express = express();
+app.set("trust proxy", 1);
+
+const allowedOrigins = buildAllowedOrigins();
 
 app.use(
   pinoHttp({
@@ -34,7 +38,14 @@ app.use(
   }),
 );
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
-app.use(cors({ credentials: true, origin: true }));
+app.use(
+  cors({
+    credentials: true,
+    origin: (origin, callback) => {
+      callback(null, isOriginAllowed(origin, allowedOrigins));
+    },
+  }),
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(

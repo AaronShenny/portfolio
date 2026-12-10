@@ -27,3 +27,4 @@ packages = ["ffmpeg", "tesseract"]
 
 [userenv.shared]
 SCREENROOM_ADMIN_EMAIL = "splen_xplora@rajagiri.edu"
+STUDIO_ADMIN_EMAIL = "extapano@gmail.com"
